@@ -157,6 +157,15 @@ namespace Sleet
                 return;
             }
 
+            // DotNetConfig matches section names ignoring case, so it can find an entry from a [Sleet "x"] section,
+            // which Sleet doesn't read. Use DotNetConfig only if it finds the same entry.
+            if (config.FirstOrDefault(x => StringComparer.OrdinalIgnoreCase.Equals(x.Section, "sleet")
+                && x.Subsection == subsection
+                && x.Variable == entry.Variable) != entry)
+            {
+                return;
+            }
+
             // DotNetConfig resolves a path from the folder of the file that sets it, but doesn't expose the file.
             // Find that folder by resolving the raw value, which can contain tokens, from each folder in the same way.
             var normalizedPath = config.GetNormalizedPath("sleet", subsection, entry.Variable);

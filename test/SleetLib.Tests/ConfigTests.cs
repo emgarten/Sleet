@@ -161,6 +161,29 @@ namespace SleetLib.Tests
             }
         }
 
+        [Theory]
+        [InlineData("path")]
+        [InlineData("path = ../feed")]
+        public void GivenDotNetConfigWithMixedCaseSleetSectionVerifyItIsIgnored(string mixedCaseSectionEntry)
+        {
+            using (var testDir = new TestFolder())
+            {
+                var configFile = Path.Combine(testDir.Root, Config.FileName);
+                File.WriteAllText(configFile, $@"
+[Sleet ""mixedCaseFeed""]
+    {mixedCaseSectionEntry}
+
+[sleet ""mixedCaseFeed""]
+    type = local
+    path = feed
+");
+
+                var settings = LocalSettings.Load(configFile);
+
+                Assert.Equal("feed", GetSource(settings, "mixedCaseFeed")["path"].ToString());
+            }
+        }
+
         private static JObject GetSource(LocalSettings settings, string name)
         {
             return (JObject)settings.Json["sources"].Single(x => x["name"].ToString() == name);
