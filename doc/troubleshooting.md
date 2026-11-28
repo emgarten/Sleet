@@ -111,6 +111,14 @@ https://myaccount.blob.core.windows.net/feed/ is missing sleet files. Use 'sleet
 
 The storage exists, but there's no `index.json` at the feed root. Only `push` and `init` set up a new feed. If the feed should already exist, check `path` and `feedSubPath`, since they may point to the wrong folder.
 
+### Feed is already initialized
+
+```text
+https://myaccount.blob.core.windows.net/feed/ is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate --set catalogenabled:true'.
+```
+
+`init` ran on a feed that already exists, with settings that the feed doesn't have, and didn't change the feed. To change the settings, run the command from the message. To keep the feed's current settings, remove those settings from the `init` command. See [settings and init](feed-settings.md#settings-and-init).
+
 ### Unable to use feed
 
 ```text

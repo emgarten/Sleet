@@ -89,8 +89,7 @@ You don't need to run `init` for most feeds, because `push` creates and initiali
 
 `init` creates the container, bucket, or folder if it doesn't exist.
 
-> [!WARNING]
-> Don't run `init` on a feed that already exists. Current versions of Sleet don't stop you, and `init` resets parts of the feed: it turns the catalog off unless you pass `--with-catalog` or `--set catalogenabled:true`, and it points search back to the static search files even if [external search](external-search.md) is set, unless you pass `--set externalsearch:<url>`. Packages aren't removed. To change settings on an existing feed, use [feed-settings](#feed-settings).
+`init` doesn't change a feed that already exists. If you pass no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds, so scripts can run it every time. If you pass a setting that the feed doesn't have, it fails without changing the feed, and prints the [recreate](#recreate) command that changes the setting. See [settings and init](feed-settings.md#settings-and-init).
 
 ```bash
 sleet init --source feed --with-catalog
