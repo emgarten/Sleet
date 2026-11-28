@@ -262,8 +262,8 @@ sleet feed-settings [--get <key>] [--get-all] [--set <key>:<value>] [--unset <ke
 | --- | --- |
 | `--get` | Show a setting. Can be repeated. |
 | `--get-all` | Show all settings. |
-| `--set` | Add or change a setting, in the form `key:value`. Can be repeated. |
-| `--unset` | Remove a setting. Can be repeated. |
+| `--set` | Add or change a setting, in the form `key:value`. The key must be one of the [feed settings](feed-settings.md#settings). Can be repeated. |
+| `--unset` | Remove a setting. Takes any key, including one that Sleet doesn't use. Can be repeated. |
 | `--unset-all` | Remove all settings. |
 
 The [common options](#common-options) are also supported. You can't combine a get option with a set or unset option in the same command.
@@ -276,7 +276,7 @@ sleet feed-settings --get-all
 sleet feed-settings --set badgesenabled:true
 ```
 
-The command always ends with the message `Run 'recreate' to rebuild the feed with the new settings.` You only need to run `recreate` for settings that must be applied to packages already on the feed. [Feed settings](feed-settings.md) says which settings those are. To change those settings and rebuild in one step, use [recreate](#recreate) `--set` instead.
+If a `--set` key or value is wrong, the command stops without changing the feed. When a change only takes effect after `recreate`, such as turning on the catalog, the command ends with `Run 'recreate' to rebuild the feed with the new settings:` and the keys that need it. [Feed settings](feed-settings.md#settings) says when each setting takes effect. To change those settings and rebuild in one step, use [recreate](#recreate) `--set` instead.
 
 ## retention settings
 

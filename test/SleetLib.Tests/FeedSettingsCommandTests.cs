@@ -159,6 +159,7 @@ namespace SleetLib.Tests
                     token: context.Token);
 
                 success.Should().BeTrue();
+                log.GetMessages().Should().NotContain("Run 'recreate'");
             }
         }
 
@@ -194,7 +195,7 @@ namespace SleetLib.Tests
                     getAll: false,
                     getSettings: new string[] { },
                     unsetSettings: new string[] { },
-                    setSettings: new string[] { "catalogenabled:false", "a:1" },
+                    setSettings: new string[] { "catalogenabled:false", "catalogpagesize:5" },
                     log: log,
                     token: context.Token);
 
@@ -211,7 +212,7 @@ namespace SleetLib.Tests
 
                 success.Should().BeTrue();
                 log.GetMessages().Should().Contain("catalogenabled : false");
-                log.GetMessages().Should().Contain("a : 1");
+                log.GetMessages().Should().Contain("catalogpagesize : 5");
             }
         }
 
@@ -247,11 +248,11 @@ namespace SleetLib.Tests
                     getAll: true,
                     getSettings: new string[] { },
                     unsetSettings: new string[] { },
-                    setSettings: new string[] { "a:1", "a:2" },
+                    setSettings: new string[] { "catalogpagesize:1", "catalogpagesize:2" },
                     log: log,
                     token: context.Token);
 
-                await action.Should().ThrowAsync<ArgumentException>("invalid combo");
+                await action.Should().ThrowAsync<ArgumentException>("duplicate values");
             }
         }
 
@@ -287,7 +288,7 @@ namespace SleetLib.Tests
                     getAll: false,
                     getSettings: new string[] { },
                     unsetSettings: new string[] { },
-                    setSettings: new string[] { "catalogenabled:false", "a:1" },
+                    setSettings: new string[] { "catalogenabled:false", "catalogpagesize:5" },
                     log: log,
                     token: context.Token);
 
@@ -296,7 +297,7 @@ namespace SleetLib.Tests
                     fileSystem2,
                     unsetAll: false,
                     getAll: false,
-                    getSettings: new string[] { "a" },
+                    getSettings: new string[] { "catalogpagesize" },
                     unsetSettings: new string[] { },
                     setSettings: new string[] { },
                     log: log,
@@ -304,7 +305,7 @@ namespace SleetLib.Tests
 
                 success.Should().BeTrue();
                 log.GetMessages().Should().NotContain("catalogenabled : false");
-                log.GetMessages().Should().Contain("a : 1");
+                log.GetMessages().Should().Contain("catalogpagesize : 5");
             }
         }
 
@@ -340,7 +341,7 @@ namespace SleetLib.Tests
                     getAll: false,
                     getSettings: new string[] { },
                     unsetSettings: new string[] { },
-                    setSettings: new string[] { "b:2", "a:1" },
+                    setSettings: new string[] { "retentionmaxstableversions:2", "catalogpagesize:5" },
                     log: log,
                     token: context.Token);
 
@@ -392,7 +393,7 @@ namespace SleetLib.Tests
                     getAll: false,
                     getSettings: new string[] { },
                     unsetSettings: new string[] { },
-                    setSettings: new string[] { "b:2", "a:1" },
+                    setSettings: new string[] { "retentionmaxstableversions:2", "catalogpagesize:5" },
                     log: log,
                     token: context.Token);
 
@@ -402,7 +403,7 @@ namespace SleetLib.Tests
                     unsetAll: false,
                     getAll: false,
                     getSettings: new string[] { },
-                    unsetSettings: new string[] { "b" },
+                    unsetSettings: new string[] { "retentionmaxstableversions" },
                     setSettings: new string[] { },
                     log: log,
                     token: context.Token);
@@ -419,8 +420,8 @@ namespace SleetLib.Tests
                     token: context.Token);
 
                 success.Should().BeTrue();
-                log.GetMessages().Should().NotContain("b : 2");
-                log.GetMessages().Should().Contain("a : 1");
+                log.GetMessages().Should().NotContain("retentionmaxstableversions : 2");
+                log.GetMessages().Should().Contain("catalogpagesize : 5");
             }
         }
 
@@ -456,7 +457,7 @@ namespace SleetLib.Tests
                     getAll: false,
                     getSettings: new string[] { },
                     unsetSettings: new string[] { },
-                    setSettings: new string[] { "b:2", "a:1" },
+                    setSettings: new string[] { "retentionmaxstableversions:2", "catalogpagesize:5" },
                     log: log,
                     token: context.Token);
 
@@ -483,8 +484,8 @@ namespace SleetLib.Tests
                     token: context.Token);
 
                 success.Should().BeTrue();
-                log.GetMessages().Should().NotContain("b : 2");
-                log.GetMessages().Should().NotContain("a : 1");
+                log.GetMessages().Should().NotContain("retentionmaxstableversions : 2");
+                log.GetMessages().Should().NotContain("catalogpagesize : 5");
             }
         }
 
@@ -520,7 +521,7 @@ namespace SleetLib.Tests
                     getAll: false,
                     getSettings: new string[] { },
                     unsetSettings: new string[] { },
-                    setSettings: new string[] { "b:2", "a:1" },
+                    setSettings: new string[] { "retentionmaxstableversions:2", "catalogpagesize:5" },
                     log: log,
                     token: context.Token);
 
@@ -530,8 +531,8 @@ namespace SleetLib.Tests
                     unsetAll: false,
                     getAll: false,
                     getSettings: new string[] { },
-                    unsetSettings: new string[] { "b" },
-                    setSettings: new string[] { "c:3" },
+                    unsetSettings: new string[] { "retentionmaxstableversions" },
+                    setSettings: new string[] { "retentionmaxprereleaseversions:3" },
                     log: log,
                     token: context.Token);
 
@@ -547,10 +548,232 @@ namespace SleetLib.Tests
                     token: context.Token);
 
                 success.Should().BeTrue();
-                log.GetMessages().Should().NotContain("b : 2");
-                log.GetMessages().Should().Contain("a : 1");
-                log.GetMessages().Should().Contain("c : 3");
+                log.GetMessages().Should().NotContain("retentionmaxstableversions : 2");
+                log.GetMessages().Should().Contain("catalogpagesize : 5");
+                log.GetMessages().Should().Contain("retentionmaxprereleaseversions : 3");
             }
+        }
+
+        [Theory]
+        [InlineData("catalogenabeld:true", "Unknown feed setting 'catalogenabeld'. Use one of: *")]
+        [InlineData("catalogenabled:yes", "Invalid value 'yes' for 'catalogenabled'. Use true or false.")]
+        public async Task GivenAnInvalidSetVerifyTheSettingsAreNotChanged(string setting, string expectedMessage)
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var settings = new LocalSettings();
+                var settingsPath = Path.Combine(target.Root, "sleet.settings.json");
+
+                var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, log: log, token: TestContext.Current.CancellationToken);
+                var settingsBefore = File.ReadAllText(settingsPath);
+
+                // Act
+                Func<Task> action = async () => await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem,
+                    unsetAll: false,
+                    getAll: false,
+                    getSettings: new string[] { },
+                    unsetSettings: new string[] { },
+                    setSettings: new[] { "catalogpagesize:5", setting },
+                    log: log,
+                    token: TestContext.Current.CancellationToken);
+
+                // Assert
+                success.Should().BeTrue();
+                await action.Should().ThrowAsync<ArgumentException>().WithMessage(expectedMessage);
+                File.ReadAllText(settingsPath).Should().Be(settingsBefore);
+            }
+        }
+
+        [Fact]
+        public async Task GivenAnUnknownSettingOnTheFeedVerifyUnsetRemovesIt()
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
+                var settings = new LocalSettings();
+                var token = TestContext.Current.CancellationToken;
+
+                var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, log: log, token: token);
+
+                // Older versions saved any key passed to --set
+                var settingsFile = FeedSettingsUtility.GetSettingsFileFromFeed(fileSystem);
+                var settingsJson = await settingsFile.GetJson(log, token);
+                var values = FeedSettingsUtility.GetSettings(settingsJson);
+                values["catalogenabeld"] = "true";
+                FeedSettingsUtility.Set(settingsJson, values);
+                await settingsFile.Write(settingsJson, log, token);
+                success &= await fileSystem.Commit(log, token);
+
+                File.ReadAllText(Path.Combine(target.Root, "sleet.settings.json")).Should().Contain("catalogenabeld");
+
+                // Act
+                var unsetLog = new TestLogger();
+
+                success &= await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem,
+                    unsetAll: false,
+                    getAll: false,
+                    getSettings: new string[] { },
+                    unsetSettings: new[] { "catalogenabeld" },
+                    setSettings: new string[] { },
+                    log: unsetLog,
+                    token: token);
+
+                var getLog = new TestLogger();
+
+                success &= await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem2,
+                    unsetAll: false,
+                    getAll: true,
+                    getSettings: new string[] { },
+                    unsetSettings: new string[] { },
+                    setSettings: new string[] { },
+                    log: getLog,
+                    token: token);
+
+                // Assert
+                success.Should().BeTrue();
+                unsetLog.GetMessages().Should().NotContain("Run 'recreate'");
+                getLog.GetMessages().Should().NotContain("catalogenabeld");
+                getLog.GetMessages().Should().Contain("catalogenabled : false");
+            }
+        }
+
+        [Theory]
+        [InlineData(new string[] { }, new[] { "catalogenabled:true" }, new string[] { }, "catalogenabled")]
+        [InlineData(new string[] { }, new[] { "badgesenabled:true", "catalogpagesize:5", "galleryenabled:false" }, new string[] { }, "badgesenabled, galleryenabled")]
+        [InlineData(new[] { "catalogenabled:true" }, new string[] { }, new[] { "catalogenabled" }, "catalogenabled")]
+        public async Task GivenAChangeThatNeedsRecreateVerifyTheReminderNamesTheSettings(string[] initSettings, string[] setSettings, string[] unsetSettings, string expectedKeys)
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            {
+                // Arrange
+                var initLog = new TestLogger();
+                var log = new TestLogger();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var settings = new LocalSettings();
+
+                var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, initSettings, initLog, TestContext.Current.CancellationToken);
+
+                // Act
+                success &= await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem,
+                    unsetAll: false,
+                    getAll: false,
+                    getSettings: new string[] { },
+                    unsetSettings: unsetSettings,
+                    setSettings: setSettings,
+                    log: log,
+                    token: TestContext.Current.CancellationToken);
+
+                // Assert
+                success.Should().BeTrue();
+                GetLines(log).Should().Contain($"Run 'recreate' to rebuild the feed with the new settings: {expectedKeys}");
+            }
+        }
+
+        [Fact]
+        public async Task GivenAFeedWithoutTheGallerySettingVerifySettingItShowsTheReminder()
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            {
+                // Arrange
+                var initLog = new TestLogger();
+                var unsetLog = new TestLogger();
+                var log = new TestLogger();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var settings = new LocalSettings();
+
+                var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, log: initLog, token: TestContext.Current.CancellationToken);
+
+                // Feeds created before the gallery was added don't have the setting
+                success &= await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem,
+                    unsetAll: false,
+                    getAll: false,
+                    getSettings: new string[] { },
+                    unsetSettings: new[] { "galleryenabled" },
+                    setSettings: new string[] { },
+                    log: unsetLog,
+                    token: TestContext.Current.CancellationToken);
+
+                // Act
+                success &= await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem,
+                    unsetAll: false,
+                    getAll: false,
+                    getSettings: new string[] { },
+                    unsetSettings: new string[] { },
+                    setSettings: new[] { "galleryenabled:true" },
+                    log: log,
+                    token: TestContext.Current.CancellationToken);
+
+                // Assert
+                success.Should().BeTrue();
+                unsetLog.GetMessages().Should().NotContain("Run 'recreate'");
+                GetLines(log).Should().Contain("Run 'recreate' to rebuild the feed with the new settings: galleryenabled");
+            }
+        }
+
+        [Theory]
+        [InlineData(new string[] { }, new[] { "catalogpagesize:5" })]
+        [InlineData(new string[] { }, new[] { "externalsearch:https://example.org/search/query" })]
+        [InlineData(new string[] { }, new[] { "catalogenabled:false" })]
+        [InlineData(new string[] { }, new[] { "galleryenabled:true" })]
+        [InlineData(new[] { "badgesenabled:true" }, new[] { "badgesenabled:false" })]
+        public async Task GivenAChangeThatDoesNotNeedRecreateVerifyNoReminder(string[] initSettings, string[] setSettings)
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            {
+                // Arrange
+                var initLog = new TestLogger();
+                var log = new TestLogger();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var settings = new LocalSettings();
+
+                var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, initSettings, initLog, TestContext.Current.CancellationToken);
+
+                // Act
+                success &= await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem,
+                    unsetAll: false,
+                    getAll: false,
+                    getSettings: new string[] { },
+                    unsetSettings: new string[] { },
+                    setSettings: setSettings,
+                    log: log,
+                    token: TestContext.Current.CancellationToken);
+
+                // Assert
+                success.Should().BeTrue();
+                log.GetMessages().Should().Contain("Updating settings");
+                log.GetMessages().Should().NotContain("Run 'recreate'");
+            }
+        }
+
+        private static string[] GetLines(TestLogger log)
+        {
+            return log.GetMessages().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         }
     }
 }

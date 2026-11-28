@@ -47,9 +47,9 @@ namespace Sleet.Tests
                 (await RunAsync(log, "stats", "--config", config)).Should().Be(0);
                 log.GetMessages().Should().Contain("Packages: 3");
 
-                (await RunAsync(log, "feed-settings", "--config", config, "--set", "owner:test")).Should().Be(0);
-                (await RunAsync(log, "feed-settings", "--config", config, "--get", "owner")).Should().Be(0);
-                log.GetMessages().Should().Contain("owner : test");
+                (await RunAsync(log, "feed-settings", "--config", config, "--set", "catalogpagesize:5")).Should().Be(0);
+                (await RunAsync(log, "feed-settings", "--config", config, "--get", "catalogpagesize")).Should().Be(0);
+                log.GetMessages().Should().Contain("catalogpagesize : 5");
 
                 (await RunAsync(log, "retention", "settings", "--config", config, "--stable", "1", "--prerelease", "1", "--release-labels", "1")).Should().Be(0);
                 (await RunAsync(log, "retention", "prune", "--config", config, "--stable", "1", "--prerelease", "1")).Should().Be(0);

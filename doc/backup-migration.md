@@ -115,7 +115,7 @@ sleet push ./backup
 sleet validate
 ```
 
-Before the `push` step, reapply each setting that `--get-all` printed with `sleet feed-settings --set key:value`. If the feed used the catalog, add `--with-catalog` to `init`. If the feed had the [package gallery](gallery.md) turned off, add `--set galleryenabled:false` to `init`.
+Before the `push` step, reapply each setting that `--get-all` printed with `sleet feed-settings --set key:value`. Skip keys that aren't in the [feed settings](feed-settings.md#settings) table, such as `symbolsfeedenabled`, because `--set` doesn't accept them. If the feed used the catalog, add `--with-catalog` to `init`. If the feed had the [package gallery](gallery.md) turned off, add `--set galleryenabled:false` to `init`.
 
 If a failed `recreate` already removed the packages, push the backup folder that the error message printed.
 
