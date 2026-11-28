@@ -124,13 +124,13 @@ If a failed `recreate` already removed the packages, push the backup folder that
 Sleet checks feed compatibility before most operations. Feeds created by Sleet older than 2.2.0 use an older schema and must be recreated. Commands on these feeds fail with:
 
 ```text
-uses an older version of Sleet ... Upgrade the feed ... by running 'Sleet recreate'
+uses an older version of Sleet ... Upgrade the feed ... by running 'sleet recreate'
 ```
 
-`recreate` runs the same check, so add `--force` to skip it:
+Run `recreate` to upgrade the feed:
 
 ```bash
-sleet recreate --force
+sleet recreate
 ```
 
 Feeds can also declare `sleet:requiredVersion`; if your client does not satisfy it, upgrade the Sleet client. See the [release notes](https://github.com/emgarten/Sleet/blob/main/ReleaseNotes.md) for version changes.

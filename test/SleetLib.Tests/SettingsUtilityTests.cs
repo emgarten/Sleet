@@ -158,12 +158,12 @@ namespace SleetLib.Tests
                 var json = SettingsUtility.GetConfigFromEnv(mappings: null);
 
                 json.Should().NotBeNull();
-                json["username"].ToString().Should().Be("env-user");
-                json["useremail"].ToString().Should().Be("env@example.test");
+                json.ContainsKey("username").Should().BeFalse();
+                json.ContainsKey("useremail").Should().BeFalse();
                 json["proxy"]["useDefaultCredentials"].Value<bool>().Should().BeTrue();
 
                 var source = (JObject)json["sources"].Single();
-                source["name"].ToString().Should().Be("envirnoment_feed");
+                source["name"].ToString().Should().Be("environment_feed");
                 source["type"].ToString().Should().Be("local");
                 source["path"].ToString().Should().Be("environment-path");
                 source["baseuri"].ToString().Should().Be("https://example.test/feed/");

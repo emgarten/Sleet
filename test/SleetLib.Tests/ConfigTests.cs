@@ -50,9 +50,9 @@ namespace SleetLib.Tests
             Assert.Equal(TimeSpan.FromMinutes(30), settings.FeedLockTimeout);
             Assert.True(settings.Json["proxy"]["useDefaultCredentials"].Value<bool>());
 
-            // envvars are *not* applied because .netconfig contains sleet settings.
-            Assert.Equal("foo", settings.Json["username"].ToString());
-            Assert.Equal("foo@bar.com", settings.Json["useremail"].ToString());
+            // username and useremail are unused, so they aren't loaded.
+            Assert.Null(settings.Json["username"]);
+            Assert.Null(settings.Json["useremail"]);
 
             Assert.Equal(3, settings.Json["sources"].Children().Count());
 

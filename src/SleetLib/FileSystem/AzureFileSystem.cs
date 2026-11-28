@@ -1,3 +1,4 @@
+using Azure;
 using Azure.Storage.Blobs;
 using NuGet.Common;
 using Azure.Storage.Blobs.Models;
@@ -130,7 +131,20 @@ namespace Sleet
 
         public override async Task CreateBucket(ILogger log, CancellationToken token)
         {
-            await _container.CreateIfNotExistsAsync(PublicAccessType.BlobContainer, null, null, token);
+            try
+            {
+                await _container.CreateIfNotExistsAsync(PublicAccessType.BlobContainer, null, null, token);
+            }
+            catch (RequestFailedException ex) when (ex.ErrorCode == "PublicAccessNotPermitted")
+            {
+                throw new InvalidOperationException(
+                    $"Unable to create container {_container.Uri.AbsoluteUri}, the storage account doesn't allow anonymous access ({ex.ErrorCode}). " +
+                    "Sleet creates containers with anonymous read access so that NuGet can read the feed. " +
+                    "Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private. " +
+                    "Sleet doesn't change the access level of an existing container. " +
+                    "See: https://github.com/emgarten/Sleet/blob/main/doc/feed-type-azure.md#allow-anonymous-read-access",
+                    ex);
+            }
         }
 
         public override async Task DeleteBucket(ILogger log, CancellationToken token)

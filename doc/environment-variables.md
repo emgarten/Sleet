@@ -46,7 +46,7 @@ sleet push ./nupkgs --config none
 Things to know:
 
 - Sleet only reads these variables when it finds no settings file. If a `sleet.json` file is in the current folder or a parent folder, Sleet uses it and ignores the `SLEET_FEED_` variables. Pass `--config none` to skip the files.
-- The variables define one feed, so you don't need `--source`. Sleet names it `envirnoment_feed`, and ignores `SLEET_FEED_NAME`.
+- The variables define one feed, so you don't need `--source`. Sleet names it `environment_feed`, and ignores `SLEET_FEED_NAME`. Before Sleet 8.0 the name was `envirnoment_feed`. `--source` still accepts that spelling.
 - Set `SLEET_FEED_PROXY_USEDEFAULTCREDENTIALS=true` to turn on the [proxy setting](client-settings.md#proxy-settings).
 - `feedLockTimeoutMinutes` can't be set with variables. Use a settings file for it.
 - Values can use [tokens](client-settings.md#tokens), such as `$ACCOUNT_KEY$`.

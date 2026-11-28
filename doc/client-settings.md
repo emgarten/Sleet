@@ -33,7 +33,7 @@ A `sleet.json` file has a list of sources, plus optional global and proxy settin
 }
 ```
 
-Files made by `create-config` also have `username` and `useremail` properties. Sleet doesn't use them, so you can remove them.
+Files made by `create-config` before Sleet 8.0 also have `username` and `useremail` properties. Sleet doesn't use them, so you can remove them.
 
 Property names aren't case-sensitive.
 

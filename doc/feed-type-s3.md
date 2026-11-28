@@ -22,8 +22,6 @@ The generated source looks like this:
 
 ```json
 {
-  "username": "",
-  "useremail": "",
   "sources": [
     {
       "name": "myAmazonS3Feed",

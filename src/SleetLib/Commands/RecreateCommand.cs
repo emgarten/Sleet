@@ -188,8 +188,8 @@ namespace Sleet
 
                 if (canReadFeedIndex)
                 {
-                    // Validate source
-                    await UpgradeUtility.EnsureCompatibility(source, log, token);
+                    // Validate source. Recreate is how older feeds are upgraded, so only a feed that needs a newer client fails.
+                    await UpgradeUtility.EnsureCompatibility(source, allowOlderFeed: true, log: log, token: token);
                 }
             }
 

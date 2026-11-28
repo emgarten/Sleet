@@ -62,7 +62,7 @@ sleet create-config [--azure | --s3 | --local] [--provider <name>] [--output <pa
 
 The template contains one source. If you pass more than one type option, only one is used. If you pass none, the template has an empty `type` for you to fill in. The command fails if the output file already exists.
 
-The Azure template contains a `connectionString` placeholder. The recommended setup uses `path` with Microsoft Entra ID instead, see [Azure authentication](auth-azure.md).
+The Azure template uses `path`, so Sleet signs in with Microsoft Entra ID. See [Azure authentication](auth-azure.md).
 
 ```bash
 sleet create-config --azure
@@ -233,7 +233,7 @@ sleet recreate [options]
 | Option | Description |
 | --- | --- |
 | `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. Use a new or empty folder, because every package in it is pushed to the new feed. The folder is deleted when the command succeeds, and kept as a backup if the command fails after the packages are downloaded. See [recreate safety](backup-migration.md#recreate-safety). |
-| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to [upgrade very old feeds](backup-migration.md#upgrade-older-feeds), to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
+| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
 | `--set` | Change a [feed setting](feed-settings.md) on the recreated feed, in the form `{key}:{value}`. Can be repeated. The packages already on the feed are pushed with the new settings. |
 
 The [common options](#common-options) are also supported.

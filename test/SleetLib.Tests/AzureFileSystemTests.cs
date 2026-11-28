@@ -175,5 +175,27 @@ namespace SleetLib.Tests
                     Times.Once());
             }
         }
+
+        [Fact]
+        public async Task AzureFileSystem_CreateBucket_WhenAnonymousAccessIsNotPermitted_ExplainsHowToFix()
+        {
+            using (var cache = new LocalCache())
+            {
+                var fileSystem = AzureUnitTestUtility.CreateFileSystem(cache);
+                var error = new RequestFailedException(409, "Public access is not permitted on this storage account.", "PublicAccessNotPermitted", null);
+                fileSystem.Container.Setup(c => c.CreateIfNotExistsAsync(
+                        PublicAccessType.BlobContainer,
+                        null,
+                        null,
+                        It.IsAny<System.Threading.CancellationToken>()))
+                    .ThrowsAsync(error);
+
+                var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => fileSystem.CreateBucket(NullLogger.Instance, TestContext.Current.CancellationToken));
+
+                ex.Message.Should().StartWith("Unable to create container https://account.blob.core.windows.net/feed/, the storage account doesn't allow anonymous access (PublicAccessNotPermitted).");
+                ex.Message.Should().Contain("Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private.");
+                ex.InnerException.Should().BeSameAs(error);
+            }
+        }
     }
 }

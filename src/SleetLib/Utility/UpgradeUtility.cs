@@ -79,7 +79,16 @@ namespace Sleet
         /// <summary>
         /// Throw if the tool versions does not match the feed.
         /// </summary>
-        public static async Task EnsureCompatibility(ISleetFileSystem fileSystem, ILogger log, CancellationToken token)
+        public static Task EnsureCompatibility(ISleetFileSystem fileSystem, ILogger log, CancellationToken token)
+        {
+            return EnsureCompatibility(fileSystem, allowOlderFeed: false, log: log, token: token);
+        }
+
+        /// <summary>
+        /// Throw if the tool versions does not match the feed.
+        /// allowOlderFeed allows feeds that need to be upgraded, recreate uses it to upgrade them.
+        /// </summary>
+        public static async Task EnsureCompatibility(ISleetFileSystem fileSystem, bool allowOlderFeed, ILogger log, CancellationToken token)
         {
             var requirements = await GetFeedRequirementsAsync(fileSystem, log, token);
             AddDefaultCapabilities(requirements);
@@ -98,9 +107,9 @@ namespace Sleet
             {
                 throw new InvalidOperationException($"{fileSystem.BaseURI} requires a newer version of Sleet. Upgrade your Sleet client to work with this feed.");
             }
-            else if (compareResult > 0)
+            else if (compareResult > 0 && !allowOlderFeed)
             {
-                throw new InvalidOperationException($"{fileSystem.BaseURI} uses an older version of Sleet: {requirements.CreatorSleetVersion.ToNormalizedString()}. Upgrade the feed to {assemblyVersion} by running 'Sleet recreate' against this feed.");
+                throw new InvalidOperationException($"{fileSystem.BaseURI} uses an older version of Sleet: {requirements.CreatorSleetVersion.ToNormalizedString()}. Upgrade the feed to {assemblyVersion} by running 'sleet recreate' against this feed.");
             }
 
             await WarnIfSymbolsServerEnabled(fileSystem, log, token);
@@ -124,9 +133,12 @@ namespace Sleet
         /// -1 if the client needs to upgrade (supported caps are lower)
         /// 0 if the client and feed can work together.
         /// 1 if the feed requires an upgrade due to being incompatible with the newer client
+        /// A client upgrade wins over a feed upgrade, since upgrading the feed can't fix it.
         /// </summary>
         private static int CompareCapabilities(List<FeedCapability> supportedCaps, List<FeedCapability> requiredCaps)
         {
+            var result = 0;
+
             foreach (var cap in requiredCaps)
             {
                 var supportedCap = supportedCaps.FirstOrDefault(e => StringComparer.OrdinalIgnoreCase.Equals(e.Name, cap.Name));
@@ -138,15 +150,20 @@ namespace Sleet
                 }
 
                 // Versions must be an exact match
-                var result = VersionComparer.Compare(supportedCap.Version, cap.Version, VersionComparison.Version);
+                var capResult = VersionComparer.Compare(supportedCap.Version, cap.Version, VersionComparison.Version);
 
-                if (result != 0)
+                if (capResult < 0)
                 {
-                    return result;
+                    return -1;
+                }
+
+                if (capResult > 0)
+                {
+                    result = 1;
                 }
             }
 
-            return 0;
+            return result;
         }
 
         /// <summary>

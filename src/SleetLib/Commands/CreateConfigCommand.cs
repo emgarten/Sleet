@@ -48,11 +48,7 @@ namespace Sleet
             }
 
             // Create the config template
-            var json = new JObject
-            {
-                { "username", "" },
-                { "useremail", "" }
-            };
+            var json = new JObject();
 
             var sourcesArray = new JArray();
             json.Add("sources", sourcesArray);
@@ -70,12 +66,14 @@ namespace Sleet
                     };
                     break;
                 case FileSystemStorageType.Azure:
+                    log.Log(LogLevel.Minimal, "Set container to the name of your container, and path to its url. Sleet signs in with Microsoft Entra ID. See: https://github.com/emgarten/Sleet/blob/main/doc/feed-type-azure.md");
+
                     storageTemplateJson = new JObject
                     {
                         { "name", "myAzureFeed" },
                         { "type", "azure" },
-                        { "container", "myfeed" },
-                        { "connectionString", AzureFileSystem.AzureEmptyConnectionString }
+                        { "container", "feed" },
+                        { "path", "https://myaccount.blob.core.windows.net/feed/" }
                     };
                     break;
                 case FileSystemStorageType.S3:
@@ -151,7 +149,7 @@ namespace Sleet
                 };
             }
 
-            log.Log(LogLevel.Minimal, "AWS credentials can be specified directly in sleet.json using accessKeyId and secretAccessKey instead of profileName. By default sleet.json is set to use a credentials file profile. To configure keys see: https://docs.aws.amazon.com/sdk-for-net/v2/developer-guide/net-dg-config-creds.html#creds-file");
+            log.Log(LogLevel.Minimal, "AWS credentials can be specified directly in sleet.json using accessKeyId and secretAccessKey instead of profileName. By default sleet.json is set to use a credentials file profile. To configure keys see: https://docs.aws.amazon.com/sdk-for-net/v4/developer-guide/creds-file.html");
 
             return new JObject
             {

@@ -14,8 +14,6 @@ The local template uses the current directory plus `myfeed` for `path`, and `htt
 
 ```json
 {
-  "username": "",
-  "useremail": "",
   "sources": [
     {
       "name": "myLocalFeed",
