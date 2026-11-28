@@ -4,7 +4,7 @@ This page lists every Sleet command and its options. Run `sleet --help` for the 
 
 ## Common options
 
-Every command except `createconfig` works against a feed, and accepts these options.
+Every command except `create-config` works against a feed, and accepts these options.
 
 | Option | Description |
 | --- | --- |
@@ -12,7 +12,7 @@ Every command except `createconfig` works against a feed, and accepts these opti
 | `-s`, `--source` | Name of the source to use. Required when the settings contain more than one source. |
 | `-p`, `--property` | A `key=value` pair. Used to fill in `$tokens$` in the settings, or in place of an environment variable. Can be repeated. |
 | `-V`, `--verbosity` | Console output level: `quiet`, `minimal`, `normal`, `detailed`, or `diagnostic`. The default is `normal`. See [logging verbosity](#logging-verbosity). |
-| `-h`, `--help` | Show help for the command. |
+| `-?`, `-h`, `--help` | Show help for the command. |
 
 When `--config` isn't set, Sleet searches for settings in this order: a sleet.json file in the current folder or any parent folder, then .netconfig files, then environment variables. For details see [how Sleet finds settings](client-settings.md#how-sleet-finds-settings).
 
@@ -43,21 +43,21 @@ sleet push ./nupkgs --verbosity minimal
 
 To get debug output from every command without changing the command line, set the environment variable `SLEET_DEBUG` to `1`. It overrides `--verbosity`. See [debug output](troubleshooting.md#debug-output).
 
-## createconfig
+## create-config
 
 Creates a sleet.json template file that you then edit with your own feed details.
 
 ```text
-sleet createconfig [--azure | --s3 | --local] [--provider <name>] [--output <path>]
+sleet create-config [--azure | --s3 | --local] [--provider <name>] [--output <path>]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--azure` | Add a template source for an Azure Storage feed. |
 | `--s3` | Add a template source for an Amazon S3 feed. |
-| `--provider` | Add a template source for an S3 feed on the given service: `aws`, `r2` for Cloudflare R2, or `self-hosted` for S3 servers that you run yourself, such as MinIO and RustFS. The default is `aws`. Implies `--s3`, and can't be used with `--azure` or `--local`. See [S3-compatible storage](s3-compatible.md#provider-settings). |
+| `--provider` | Add a template source for an S3 feed on the given service: `aws`, `r2` for Cloudflare R2, `gcs` for Google Cloud Storage, or `self-hosted` for S3 servers that you run yourself, such as MinIO and RustFS. The default is `aws`. Implies `--s3`, and can't be used with `--azure` or `--local`. See [S3-compatible storage](s3-compatible.md#provider-settings). |
 | `--local` | Add a template source for a local folder feed. |
-| `--output` | Folder or file path to write. The default is sleet.json in the current folder. |
+| `-o`, `--output` | Folder or file path to write. The default is sleet.json in the current folder. |
 | `-V`, `--verbosity` | Console output level. |
 
 The template contains one source. If you pass more than one type option, only one is used. If you pass none, the template has an empty `type` for you to fill in. The command fails if the output file already exists.
@@ -65,7 +65,7 @@ The template contains one source. If you pass more than one type option, only on
 The Azure template contains a `connectionString` placeholder. The recommended setup uses `path` with Microsoft Entra ID instead, see [Azure authentication](auth-azure.md).
 
 ```bash
-sleet createconfig --azure
+sleet create-config --azure
 ```
 
 ## init
@@ -78,20 +78,23 @@ sleet init [options]
 
 | Option | Description |
 | --- | --- |
-| `--with-catalog` | Enable the catalog, which records the history of every change to the feed. |
-| `--with-symbols` | Enable the [symbol server](symbol-server.md). |
+| `--with-catalog` | Enable the catalog, which records the history of every change to the feed. The same as `--set catalogenabled:true`. |
+| `--set` | Set a [feed setting](feed-settings.md) on the new feed, in the form `{key}:{value}`. Can be repeated. |
 
 The [common options](#common-options) are also supported.
 
-You don't need to run `init` for most feeds, because `push` creates and initializes a new feed automatically. Use `init` when you want to enable the catalog or the symbol server from the start. Both can also be turned on later with [feed settings](feed-settings.md).
+You don't need to run `init` for most feeds, because `push` creates and initializes a new feed automatically. Use `init` when you want a new feed to start with different settings, such as the catalog on or the gallery off. Settings can also be changed later with [feed-settings](#feed-settings).
+
+`--set` only accepts settings that Sleet knows, and checks every value before it changes the feed.
 
 `init` creates the container, bucket, or folder if it doesn't exist.
 
 > [!WARNING]
-> Don't run `init` on a feed that already exists. Current versions of Sleet don't stop you, and `init` resets parts of the feed: it turns the catalog and the symbol server on or off to match the options you pass, and it switches search back to the static search files even if [external search](external-search.md) is set. Packages aren't removed. To change settings on an existing feed, use [feed-settings](#feed-settings).
+> Don't run `init` on a feed that already exists. Current versions of Sleet don't stop you, and `init` resets parts of the feed: it turns the catalog off unless you pass `--with-catalog` or `--set catalogenabled:true`, and it points search back to the static search files even if [external search](external-search.md) is set, unless you pass `--set externalsearch:<url>`. Packages aren't removed. To change settings on an existing feed, use [feed-settings](#feed-settings).
 
 ```bash
-sleet init --source feed --with-symbols
+sleet init --source feed --with-catalog
+sleet init --source feed --set galleryenabled:false --set badgesenabled:true
 ```
 
 ## push
@@ -116,7 +119,7 @@ Pushing a version that is already on the feed fails with `Package already exists
 
 Sleet doesn't expand wildcards such as `*.nupkg`. Pass a folder instead. Some shells expand wildcards before Sleet runs, which works, but a folder is portable across shells and operating systems.
 
-Files that end in `.symbols.nupkg` are only used by the [symbol server](symbol-server.md). If the symbol server is off, Sleet skips them with a warning. The `.snupkg` format isn't supported.
+Sleet skips `.symbols.nupkg` and `.snupkg` files with a warning, because it no longer has a [symbol server](symbol-server.md). Embed PDBs in the main package instead.
 
 If [retention](retention.md) is set up on the feed, push removes old versions of the package ids it pushed. It never removes the packages it just pushed.
 
@@ -144,7 +147,7 @@ sleet delete --id <id> [--version <version>] [options]
 | Option | Description |
 | --- | --- |
 | `-i`, `--id` | Package id to delete. Required. |
-| `-v`, `--version` | Package version to delete. If you leave it out, all versions of the package are deleted, including symbols packages. |
+| `-v`, `--version` | Package version to delete. If you leave it out, all versions of the package are deleted. |
 | `-f`, `--force` | Don't fail if the package isn't on the feed. |
 | `-r`, `--reason` | Accepted, but not stored in the feed by current versions of Sleet. |
 
@@ -185,15 +188,15 @@ Only the [common options](#common-options) are supported. If `validate` reports 
 
 ## download
 
-Downloads every package and symbols package on a feed to a local folder.
+Downloads every package on a feed to a local folder, including `.symbols.nupkg` files on feeds that used the removed [symbol server](symbol-server.md).
 
 ```text
-sleet download --output-path <folder> [options]
+sleet download --output <folder> [options]
 ```
 
 | Option | Description |
 | --- | --- |
-| `-o`, `--output-path` | Folder to write the packages to. Required. |
+| `-o`, `--output` | Folder to write the packages to. Required. |
 | `--skip-existing` | Skip packages that already exist in the output folder. |
 | `--no-lock` | Don't lock the feed, and don't check that this Sleet version is compatible with the feed. |
 | `--ignore-errors` | Continue when a package fails to download. |
@@ -203,7 +206,7 @@ The [common options](#common-options) are also supported.
 Packages are written to `<folder>/<id>/<file>`, with the id in lowercase. Use `download` for [backups and migrations](backup-migration.md).
 
 ```bash
-sleet download --output-path ./backup --skip-existing
+sleet download --output ./backup --skip-existing
 ```
 
 ## destroy
@@ -221,7 +224,7 @@ Only the [common options](#common-options) are supported.
 
 ## recreate
 
-Rebuilds a feed from its own packages. Sleet downloads all packages, deletes the feed, and pushes the packages again. Use it to fix a broken feed, to upgrade a feed created by an old Sleet version, or to apply feed settings to packages that are already on the feed.
+Rebuilds a feed from its own packages. Sleet downloads all packages, deletes the feed, and pushes the packages again. Use it to fix a broken feed, to upgrade a feed created by an old Sleet version, to [remove the symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), or to apply feed settings to packages that are already on the feed.
 
 ```text
 sleet recreate [options]
@@ -229,15 +232,23 @@ sleet recreate [options]
 
 | Option | Description |
 | --- | --- |
-| `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. The folder is deleted when the command succeeds, and kept as a backup if it fails. |
-| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to [upgrade very old feeds](backup-migration.md#upgrade-older-feeds). |
+| `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. Use a new or empty folder, because every package in it is pushed to the new feed. The folder is deleted when the command succeeds, and kept as a backup if the command fails after the packages are downloaded. See [recreate safety](backup-migration.md#recreate-safety). |
+| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to [upgrade very old feeds](backup-migration.md#upgrade-older-feeds), to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
+| `--set` | Change a [feed setting](feed-settings.md) on the recreated feed, in the form `{key}:{value}`. Can be repeated. The packages already on the feed are pushed with the new settings. |
 
 The [common options](#common-options) are also supported.
 
 `recreate` has the same scope as [destroy](#destroy). Use `--nupkg-path` for large feeds so you know where the backup is if the command fails.
 
+`--set` checks every value the same way as [init](#init), before `recreate` downloads or deletes anything. It can't remove a setting. Remove it with [feed-settings](#feed-settings) `--unset` first.
+
 > [!WARNING]
 > `recreate` doesn't work on a local feed whose `baseURI` is different from its `path`, which is the usual setup when a web server hosts the folder. The command fails with `Feed validation has failed` and leaves the feed without its packages. The downloaded packages are kept, and the error shows where. Rebuild these feeds with the steps in [rebuild a local feed without recreate](backup-migration.md#rebuild-a-local-feed-without-recreate) instead.
+
+```bash
+sleet recreate --source feed --nupkg-path ./backup
+sleet recreate --source feed --set galleryenabled:false --set catalogenabled:true
+```
 
 ## feed-settings
 
@@ -261,14 +272,11 @@ The [common options](#common-options) are also supported. You can't combine a ge
 # Show all settings
 sleet feed-settings --get-all
 
-# Turn on the symbol server
-sleet feed-settings --set symbolsfeedenabled:true
-
 # Turn on badges
 sleet feed-settings --set badgesenabled:true
 ```
 
-The command always ends with the message `Run 'recreate' to rebuild the feed with the new settings.` You only need to run `recreate` for settings that must be applied to packages already on the feed. [Feed settings](feed-settings.md) says which settings those are.
+The command always ends with the message `Run 'recreate' to rebuild the feed with the new settings.` You only need to run `recreate` for settings that must be applied to packages already on the feed. [Feed settings](feed-settings.md) says which settings those are. To change those settings and rebuild in one step, use [recreate](#recreate) `--set` instead.
 
 ## retention settings
 

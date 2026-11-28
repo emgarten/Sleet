@@ -4,7 +4,7 @@ Sleet is a .NET tool. This page covers the ways to install and run it, and how t
 
 ## Requirements
 
-The Sleet .NET tool needs the .NET 8 SDK or later. It runs on Windows, Linux, and macOS. Check your SDK version with:
+The Sleet .NET tool needs the .NET 10 SDK or later. It runs on Windows, Linux, and macOS. Check your SDK version with:
 
 ```bash
 dotnet --version
@@ -68,7 +68,7 @@ Every `sleet` command in these docs also works as `dotnet sleet`. See Microsoft'
 With the .NET 10 SDK or later, [dnx](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-exec) downloads Sleet and runs it in one step:
 
 ```bash
-dnx sleet createconfig --azure
+dnx sleet create-config --azure
 ```
 
 ## Sleet.exe for Windows

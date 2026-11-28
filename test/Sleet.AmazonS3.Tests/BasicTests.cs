@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using NuGet.Test.Helpers;
 using Sleet.Test.Common;
+using Xunit;
 
 namespace Sleet.AmazonS3.Tests
 {
@@ -21,7 +22,6 @@ namespace Sleet.AmazonS3.Tests
                 var result = await InitCommand.RunAsync(testContext.LocalSettings,
                     testContext.FileSystem,
                     enableCatalog: true,
-                    enableSymbols: true,
                     log: testContext.Logger,
                     token: CancellationToken.None);
 
@@ -48,7 +48,6 @@ namespace Sleet.AmazonS3.Tests
                 var result = await InitCommand.RunAsync(testContext.LocalSettings,
                     testContext.FileSystem,
                     enableCatalog: true,
-                    enableSymbols: true,
                     log: testContext.Logger,
                     token: CancellationToken.None);
 
@@ -76,7 +75,6 @@ namespace Sleet.AmazonS3.Tests
                 var result = await InitCommand.RunAsync(testContext.LocalSettings,
                     testContext.FileSystem,
                     enableCatalog: true,
-                    enableSymbols: true,
                     log: testContext.Logger,
                     token: CancellationToken.None);
 
@@ -131,6 +129,8 @@ namespace Sleet.AmazonS3.Tests
         [AmazonS3Fact]
         public async Task GivenAStorageAccountWithNoContainerPublicAclVerifyPushSucceeds()
         {
+            Assert.SkipWhen(AmazonS3TestContext.IsGoogleCloudStorage, "Cloud Storage feeds use IAM for public access, and buckets with uniform bucket-level access reject uploads that set an ACL.");
+
             using (var packagesFolder = new TestFolder())
             await using (var testContext = new AmazonS3TestContext(acl: "public-read"))
             {
@@ -231,7 +231,6 @@ namespace Sleet.AmazonS3.Tests
                 var result = await InitCommand.RunAsync(testContext.LocalSettings,
                     testContext.FileSystem,
                     enableCatalog: true,
-                    enableSymbols: true,
                     log: testContext.Logger,
                     token: CancellationToken.None);
 
@@ -277,7 +276,6 @@ namespace Sleet.AmazonS3.Tests
                 var result = await InitCommand.RunAsync(testContext.LocalSettings,
                     testContext.FileSystem,
                     enableCatalog: true,
-                    enableSymbols: true,
                     log: testContext.Logger,
                     token: CancellationToken.None);
 

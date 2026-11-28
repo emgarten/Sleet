@@ -28,6 +28,11 @@
       "comment": "Sleet package index."
     },
     {
+      "@id": "https://example.org/feed/index.html#package/{id}/{version}",
+      "@type": "PackageDetailsUriTemplate/5.1.0",
+      "comment": "URI template used by NuGet Client to construct a URL for viewing package details."
+    },
+    {
       "@id": "https://example.org/feed/registration/",
       "@type": "RegistrationsBaseUrl/3.4.0",
       "comment": "Package registrations used for search and packages.config."
@@ -46,16 +51,6 @@
       "@id": "https://example.org/feed/flatcontainer/{lower_id}/{lower_version}/readme",
       "@type": "ReadmeUriTemplate/6.13.0",
       "comment": "URI template used by NuGet Client to construct a URL for downloading a package's README."
-    },
-    {
-      "@id": "https://example.org/feed/symbols/packages/index.json",
-      "@type": "http://schema.emgarten.com/sleet#SymbolsPackageIndex/1.0.0",
-      "comment": "Packages indexed in the symbols feed."
-    },
-    {
-      "@id": "https://example.org/feed/symbols/",
-      "@type": "http://schema.emgarten.com/sleet#SymbolsServer/1.0.0",
-      "comment": "Symbols server containing dll and pdb files."
     }
   ],
   "@context": {

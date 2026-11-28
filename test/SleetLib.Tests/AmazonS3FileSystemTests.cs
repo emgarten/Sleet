@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Amazon.S3;
 using Amazon.S3.Model;
-using Amazon.Runtime.SharedInterfaces;
 using AwesomeAssertions;
 using Moq;
 using NuGet.Common;
@@ -173,13 +172,13 @@ namespace SleetLib.Tests
             using (var cache = new LocalCache())
             {
                 var client = CreateClientWithMissingBucket();
-                var coreClient = client.As<ICoreAmazonS3>();
-                coreClient.Setup(c => c.EnsureBucketExistsAsync(AmazonS3TestUtility.BucketName)).Returns(Task.CompletedTask);
+                client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketResponse());
                 client.Setup(c => c.PutPublicAccessBlockAsync(It.IsAny<PutPublicAccessBlockRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutPublicAccessBlockResponse());
                 client.Setup(c => c.PutBucketOwnershipControlsAsync(It.IsAny<PutBucketOwnershipControlsRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketOwnershipControlsResponse());
                 client.Setup(c => c.PutBucketPolicyAsync(It.IsAny<PutBucketPolicyRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketPolicyResponse());
                 client.Setup(c => c.PutBucketAclAsync(It.IsAny<PutBucketAclRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketAclResponse());
                 client.SetupSequence(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new ListObjectsV2Response())
                     .ReturnsAsync(new ListObjectsV2Response())
                     .ReturnsAsync(new ListObjectsV2Response { S3Objects = new List<S3Object> { new S3Object { Key = AmazonS3FileSystemLock.LockFile } } });
                 client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
@@ -187,7 +186,8 @@ namespace SleetLib.Tests
 
                 await fileSystem.CreateBucket(new TestLogger(), TestContext.Current.CancellationToken);
 
-                coreClient.Verify(c => c.EnsureBucketExistsAsync(AmazonS3TestUtility.BucketName), Times.Once());
+                // Amazon S3 creates the bucket in the region of the client
+                client.Verify(c => c.PutBucketAsync(It.Is<PutBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && r.UseClientRegion), It.IsAny<CancellationToken>()), Times.Once());
                 client.Verify(c => c.PutPublicAccessBlockAsync(It.Is<PutPublicAccessBlockRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && r.PublicAccessBlockConfiguration.BlockPublicAcls == false), It.IsAny<CancellationToken>()), Times.Once());
                 client.Verify(c => c.PutBucketOwnershipControlsAsync(It.Is<PutBucketOwnershipControlsRequest>(r => r.OwnershipControls.Rules[0].ObjectOwnership == ObjectOwnership.BucketOwnerPreferred), It.IsAny<CancellationToken>()), Times.Once());
                 client.Verify(c => c.PutBucketPolicyAsync(It.Is<PutBucketPolicyRequest>(r => r.Policy.Contains("arn:aws:s3:::test-bucket/*")), It.IsAny<CancellationToken>()), Times.Once());
@@ -198,26 +198,124 @@ namespace SleetLib.Tests
         }
 
         [Fact]
-        public async Task AmazonS3FileSystem_CreateBucket_DoesNotSetAclWhenAclIsNullAndIgnoresConflict()
+        public async Task AmazonS3FileSystem_CreateBucket_DoesNotSetAclWhenAclIsNull()
         {
             using (var cache = new LocalCache())
             {
                 var client = CreateClientWithMissingBucket();
-                client.As<ICoreAmazonS3>()
-                    .Setup(c => c.EnsureBucketExistsAsync(AmazonS3TestUtility.BucketName))
-                    .ThrowsAsync(AmazonS3TestUtility.S3Exception(HttpStatusCode.Conflict));
+                client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketResponse());
                 client.Setup(c => c.PutPublicAccessBlockAsync(It.IsAny<PutPublicAccessBlockRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutPublicAccessBlockResponse());
                 client.Setup(c => c.PutBucketOwnershipControlsAsync(It.IsAny<PutBucketOwnershipControlsRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketOwnershipControlsResponse());
                 client.Setup(c => c.PutBucketPolicyAsync(It.IsAny<PutBucketPolicyRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketPolicyResponse());
                 client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
                 client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
                 var fileSystem = new AmazonS3FileSystem(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None);
+
+                await fileSystem.CreateBucket(new TestLogger(), TestContext.Current.CancellationToken);
+
+                client.Verify(c => c.PutBucketPolicyAsync(It.IsAny<PutBucketPolicyRequest>(), It.IsAny<CancellationToken>()), Times.Once());
+                client.Verify(c => c.PutBucketAclAsync(It.IsAny<PutBucketAclRequest>(), It.IsAny<CancellationToken>()), Times.Never());
+            }
+        }
+
+        // Something else created the bucket between the check and the create request, it may be a private bucket
+        [Theory]
+        [InlineData("aws", "BucketAlreadyOwnedByYou")]
+        [InlineData("aws", "OperationAborted")]
+        [InlineData("self-hosted", "BucketAlreadyExists")]
+        public async Task AmazonS3FileSystem_CreateBucket_WhenTheCreateRequestConflicts_DoesNotChangeAccessSettings(string provider, string errorCode)
+        {
+            var fileSystem = await FileSystemFactoryTests.CreateS3FileSystemAsync(source =>
+            {
+                source["provider"] = provider;
+                source["acl"] = "public-read";
+
+                if (provider == "aws")
+                {
+                    source["region"] = "us-west-2";
+                }
+                else
+                {
+                    source["serviceURL"] = "https://s3.example.com";
+                }
+            });
+            var client = CreateClientWithMissingBucket();
+            client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(CreateBucketConflict(errorCode));
+            client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
+            client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
+            SetClient(fileSystem, client.Object);
+            var log = new TestLogger();
+
+            await fileSystem.CreateBucket(log, TestContext.Current.CancellationToken);
+
+            VerifyAccessSettingsNotChanged(client);
+            client.Verify(c => c.PutObjectAsync(It.Is<PutObjectRequest>(r => r.Key == AmazonS3FileSystemLock.LockFile), It.IsAny<CancellationToken>()), Times.Once());
+            log.GetMessages().Should().Contain($"Sleet didn't change its access settings. For a public feed, allow public read access to the bucket. {errorCode}:");
+            (await fileSystem.HasBucket(log, TestContext.Current.CancellationToken)).Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task AmazonS3FileSystem_CreateBucket_WhenAnotherAwsAccountOwnsTheBucket_ThrowsWithoutChangingAccessSettings()
+        {
+            using (var cache = new LocalCache())
+            {
+                var client = CreateClientWithMissingBucket();
+                client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(CreateBucketConflict("BucketAlreadyExists"));
+                var fileSystem = new AmazonS3FileSystem(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None, acl: S3CannedACL.PublicRead);
+
+                var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await fileSystem.CreateBucket(new TestLogger(), TestContext.Current.CancellationToken));
+
+                exception.Message.Should().Contain("the bucket name is already taken").And.Contain("BucketAlreadyExists");
+                exception.InnerException.Should().BeOfType<BucketAlreadyExistsException>();
+                VerifyAccessSettingsNotChanged(client);
+            }
+        }
+
+        [Fact]
+        public async Task AmazonS3FileSystem_CreateBucket_WhenTheBucketIsCreatedAfterHasBucket_DoesNotCreateOrChangeIt()
+        {
+            using (var cache = new LocalCache())
+            {
+                var client = AmazonS3TestUtility.CreateClient();
+                client.SetupSequence(c => c.HeadBucketAsync(It.IsAny<HeadBucketRequest>(), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(AmazonS3TestUtility.S3Exception(HttpStatusCode.NotFound))
+                    .ReturnsAsync(new HeadBucketResponse());
+                var fileSystem = new AmazonS3FileSystem(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None);
+                var log = new TestLogger();
+
+                var existsBefore = await fileSystem.HasBucket(log, TestContext.Current.CancellationToken);
+                await fileSystem.CreateBucket(log, TestContext.Current.CancellationToken);
+                var existsAfter = await fileSystem.HasBucket(log, TestContext.Current.CancellationToken);
+
+                existsBefore.Should().BeFalse();
+                existsAfter.Should().BeTrue();
+                client.Verify(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>()), Times.Never());
+                VerifyAccessSettingsNotChanged(client);
+            }
+        }
+
+        // Amazon S3 in us-east-1 reports success for a bucket the account already owns, and can report a new bucket as missing
+        [Fact]
+        public async Task AmazonS3FileSystem_CreateBucket_WhenTheBucketAlreadyContainsFiles_DoesNotChangeAccessSettings()
+        {
+            using (var cache = new LocalCache())
+            {
+                var client = CreateClientWithMissingBucket();
+                client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketResponse());
+                client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new ListObjectsV2Response { S3Objects = new List<S3Object> { new S3Object { Key = "private.txt" } } });
+                client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
+                var fileSystem = new AmazonS3FileSystem(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None, acl: S3CannedACL.PublicRead);
                 var log = new TestLogger();
 
                 await fileSystem.CreateBucket(log, TestContext.Current.CancellationToken);
 
-                log.GetMessages().Should().Contain("Bucket already created");
-                client.Verify(c => c.PutBucketAclAsync(It.IsAny<PutBucketAclRequest>(), It.IsAny<CancellationToken>()), Times.Never());
+                client.Verify(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>()), Times.Once());
+                VerifyAccessSettingsNotChanged(client);
+                log.GetMessages().Should().Contain($"Bucket {AmazonS3TestUtility.BucketName} already contains files, so Sleet didn't create it and didn't change its access settings.");
+                (await fileSystem.HasBucket(log, TestContext.Current.CancellationToken)).Should().BeTrue();
             }
         }
 
@@ -307,34 +405,80 @@ namespace SleetLib.Tests
             }
         }
 
-        [Fact]
-        public async Task AmazonS3FileSystem_CreateBucket_WithCloudflareR2_SkipsPublicAccessSettings()
+        [Theory]
+        [InlineData("r2", "Cloudflare R2 buckets are private by default")]
+        [InlineData("gcs", "Google Cloud Storage buckets are private by default")]
+        public async Task AmazonS3FileSystem_CreateBucket_WithExternalPublicAccess_SkipsPublicAccessSettings(string provider, string message)
         {
             var fileSystem = await FileSystemFactoryTests.CreateS3FileSystemAsync(source =>
             {
-                source["provider"] = "r2";
-                source["serviceURL"] = "https://account.r2.cloudflarestorage.com";
+                source["provider"] = provider;
+                source["serviceURL"] = "https://s3.example.com";
                 source["baseURI"] = "https://nuget.example.com/";
                 source["acl"] = "public-read";
             });
             var client = CreateClientWithMissingBucket();
-            var coreClient = client.As<ICoreAmazonS3>();
-            coreClient.Setup(c => c.EnsureBucketExistsAsync(AmazonS3TestUtility.BucketName)).Returns(Task.CompletedTask);
+            client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketResponse());
             client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
             client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
-
-            // The provider is internal and only set from sleet.json, replace the client created by the factory
-            typeof(AmazonS3FileSystem).GetField("_client", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(fileSystem, client.Object);
+            SetClient(fileSystem, client.Object);
             var log = new TestLogger();
 
             await fileSystem.CreateBucket(log, TestContext.Current.CancellationToken);
 
-            coreClient.Verify(c => c.EnsureBucketExistsAsync(AmazonS3TestUtility.BucketName), Times.Once());
+            client.Verify(c => c.PutBucketAsync(It.Is<PutBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName), It.IsAny<CancellationToken>()), Times.Once());
             client.Verify(c => c.PutPublicAccessBlockAsync(It.IsAny<PutPublicAccessBlockRequest>(), It.IsAny<CancellationToken>()), Times.Never());
             client.Verify(c => c.PutBucketOwnershipControlsAsync(It.IsAny<PutBucketOwnershipControlsRequest>(), It.IsAny<CancellationToken>()), Times.Never());
             client.Verify(c => c.PutBucketPolicyAsync(It.IsAny<PutBucketPolicyRequest>(), It.IsAny<CancellationToken>()), Times.Never());
             client.Verify(c => c.PutBucketAclAsync(It.IsAny<PutBucketAclRequest>(), It.IsAny<CancellationToken>()), Times.Never());
-            log.GetMessages().Should().Contain("Cloudflare R2 buckets are private by default");
+            log.GetMessages().Should().Contain(message);
+        }
+
+        [Theory]
+        [InlineData("r2")]
+        [InlineData("self-hosted")]
+        [InlineData("gcs")]
+        public async Task AmazonS3FileSystem_CreateBucket_WithS3CompatibleProvider_DoesNotUseClientRegion(string provider)
+        {
+            var fileSystem = await FileSystemFactoryTests.CreateS3FileSystemAsync(source =>
+            {
+                source["provider"] = provider;
+                source["serviceURL"] = "https://s3.example.com";
+                source["baseURI"] = "https://nuget.example.com/";
+            });
+            var client = CreateClientWithMissingBucket();
+            client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketResponse());
+            client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
+            client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
+            SetClient(fileSystem, client.Object);
+
+            await fileSystem.CreateBucket(new TestLogger(), TestContext.Current.CancellationToken);
+
+            // With the client region the SDK guesses a LocationConstraint from the bucket url, such as ca-4247-9480 from a guid
+            client.Verify(c => c.PutBucketAsync(It.Is<PutBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && !r.UseClientRegion), It.IsAny<CancellationToken>()), Times.Once());
+        }
+
+        [Theory]
+        [InlineData("r2")]
+        [InlineData("self-hosted")]
+        [InlineData("gcs")]
+        public async Task AmazonS3FileSystem_DeleteBucket_WithS3CompatibleProvider_DoesNotUseClientRegion(string provider)
+        {
+            var fileSystem = await FileSystemFactoryTests.CreateS3FileSystemAsync(source =>
+            {
+                source["provider"] = provider;
+                source["serviceURL"] = "https://s3.example.com";
+                source["baseURI"] = "https://nuget.example.com/";
+            });
+            var client = AmazonS3TestUtility.CreateClient();
+            client.Setup(c => c.HeadBucketAsync(It.IsAny<HeadBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HeadBucketResponse());
+            client.Setup(c => c.DeleteBucketAsync(It.IsAny<DeleteBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new DeleteBucketResponse());
+            SetClient(fileSystem, client.Object);
+
+            await fileSystem.DeleteBucket(new TestLogger(), TestContext.Current.CancellationToken);
+
+            // With the client region the SDK signs with a region it guesses from the bucket url, such as af-416c-83 from a guid
+            client.Verify(c => c.DeleteBucketAsync(It.Is<DeleteBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && !r.UseClientRegion), It.IsAny<CancellationToken>()), Times.Once());
         }
 
         [Fact]
@@ -344,7 +488,7 @@ namespace SleetLib.Tests
             {
                 var client = AmazonS3TestUtility.CreateClient();
                 client.Setup(c => c.HeadBucketAsync(It.IsAny<HeadBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HeadBucketResponse());
-                client.Setup(c => c.DeleteBucketAsync(AmazonS3TestUtility.BucketName, It.IsAny<CancellationToken>()))
+                client.Setup(c => c.DeleteBucketAsync(It.Is<DeleteBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName), It.IsAny<CancellationToken>()))
                     .ThrowsAsync(AmazonS3TestUtility.S3Exception(HttpStatusCode.NotFound));
                 var fileSystem = new AmazonS3FileSystem(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None);
                 var log = new TestLogger();
@@ -358,20 +502,81 @@ namespace SleetLib.Tests
             }
         }
 
+        [Fact]
+        public async Task AmazonS3FileSystem_CreateBucket_RetriesTooManyRequests()
+        {
+            using (var cache = new LocalCache())
+            {
+                var client = CreateClientWithMissingBucket();
+                client.SetupSequence(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(AmazonS3TestUtility.S3Exception(HttpStatusCode.TooManyRequests))
+                    .ThrowsAsync(AmazonS3TestUtility.S3Exception(HttpStatusCode.TooManyRequests))
+                    .ReturnsAsync(new PutBucketResponse());
+                client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
+                client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
+                var fileSystem = new NoRetryDelayAmazonS3FileSystem(cache, client.Object);
+                var log = new TestLogger();
+
+                await fileSystem.CreateBucket(log, TestContext.Current.CancellationToken);
+
+                log.GetMessages().Should().Contain("rate limited");
+                client.Verify(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+            }
+        }
+
+        [Fact]
+        public async Task AmazonS3FileSystem_DeleteBucket_StopsRetryingTooManyRequestsAfterTenAttempts()
+        {
+            using (var cache = new LocalCache())
+            {
+                var client = AmazonS3TestUtility.CreateClient();
+                client.Setup(c => c.HeadBucketAsync(It.IsAny<HeadBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new HeadBucketResponse());
+                client.Setup(c => c.DeleteBucketAsync(It.Is<DeleteBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName), It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(AmazonS3TestUtility.S3Exception(HttpStatusCode.TooManyRequests));
+                var fileSystem = new NoRetryDelayAmazonS3FileSystem(cache, client.Object);
+
+                var exception = await Assert.ThrowsAsync<AmazonS3Exception>(async () => await fileSystem.DeleteBucket(new TestLogger(), TestContext.Current.CancellationToken));
+
+                exception.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+                client.Verify(c => c.DeleteBucketAsync(It.Is<DeleteBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName), It.IsAny<CancellationToken>()), Times.Exactly(10));
+            }
+        }
+
         private static Mock<IAmazonS3> CreateClientWithMissingBucket()
         {
             var client = AmazonS3TestUtility.CreateClient();
-            // EnsureBucketExistsAsync goes through ICoreAmazonS3, which must be added before the mock object is created.
-            client.As<ICoreAmazonS3>();
             client.Setup(c => c.HeadBucketAsync(It.IsAny<HeadBucketRequest>(), It.IsAny<CancellationToken>()))
                 .ThrowsAsync(AmazonS3TestUtility.S3Exception(HttpStatusCode.NotFound));
             return client;
         }
 
+        // The error the SDK throws when CreateBucket returns 409 Conflict with this error code
+        private static AmazonS3Exception CreateBucketConflict(string errorCode)
+        {
+            var exception = errorCode switch
+            {
+                "BucketAlreadyOwnedByYou" => new BucketAlreadyOwnedByYouException("Your previous request to create the named bucket succeeded and you already own it."),
+                "BucketAlreadyExists" => new BucketAlreadyExistsException("The requested bucket name is not available."),
+                _ => new AmazonS3Exception("A conflicting conditional operation is currently in progress against this resource.")
+            };
+
+            exception.StatusCode = HttpStatusCode.Conflict;
+            exception.ErrorCode = errorCode;
+            return exception;
+        }
+
+        private static void VerifyAccessSettingsNotChanged(Mock<IAmazonS3> client)
+        {
+            client.Verify(c => c.PutPublicAccessBlockAsync(It.IsAny<PutPublicAccessBlockRequest>(), It.IsAny<CancellationToken>()), Times.Never());
+            client.Verify(c => c.PutBucketOwnershipControlsAsync(It.IsAny<PutBucketOwnershipControlsRequest>(), It.IsAny<CancellationToken>()), Times.Never());
+            client.Verify(c => c.PutBucketPolicyAsync(It.IsAny<PutBucketPolicyRequest>(), It.IsAny<CancellationToken>()), Times.Never());
+            client.Verify(c => c.PutBucketAclAsync(It.IsAny<PutBucketAclRequest>(), It.IsAny<CancellationToken>()), Times.Never());
+        }
+
         private static Mock<IAmazonS3> CreateClientForRetryTest(HttpStatusCode statusCode, bool succeedsOnSecondTry)
         {
             var client = CreateClientWithMissingBucket();
-            client.As<ICoreAmazonS3>().Setup(c => c.EnsureBucketExistsAsync(AmazonS3TestUtility.BucketName)).Returns(Task.CompletedTask);
+            client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketResponse());
             if (succeedsOnSecondTry)
             {
                 client.SetupSequence(c => c.PutPublicAccessBlockAsync(It.IsAny<PutPublicAccessBlockRequest>(), It.IsAny<CancellationToken>()))
@@ -389,6 +594,22 @@ namespace SleetLib.Tests
             client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
             client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
             return client;
+        }
+
+        // The provider is internal and only set from sleet.json, replace the client created by the factory
+        private static void SetClient(AmazonS3FileSystem fileSystem, IAmazonS3 client)
+        {
+            typeof(AmazonS3FileSystem).GetField("_client", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(fileSystem, client);
+        }
+
+        // Retries rate limited bucket requests without waiting
+        private sealed class NoRetryDelayAmazonS3FileSystem : AmazonS3FileSystem
+        {
+            public NoRetryDelayAmazonS3FileSystem(LocalCache cache, IAmazonS3 client)
+                : base(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None)
+            {
+                TooManyRequestsRetryDelay = TimeSpan.Zero;
+            }
         }
     }
 }

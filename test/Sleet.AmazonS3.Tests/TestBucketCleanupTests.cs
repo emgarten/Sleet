@@ -32,7 +32,6 @@ namespace Sleet.AmazonS3.Tests
                 var result = await InitCommand.RunAsync(testContext.LocalSettings,
                     testContext.FileSystem,
                     enableCatalog: true,
-                    enableSymbols: true,
                     log: testContext.Logger,
                     token: TestContext.Current.CancellationToken);
 
