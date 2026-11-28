@@ -33,7 +33,7 @@ Useful options:
 
 ## Storage-native copies
 
-Tools such as `azcopy` and `aws s3 sync` can copy the raw feed files. A raw copy keeps JSON files exactly as they are, including absolute URLs written from `baseURI`. A raw copy is directly usable only at the same public URL. If the URL changes, run `sleet recreate` after the copy to rewrite feed JSON with the new `baseURI`. For a local feed whose `baseURI` is different from `path`, follow [rebuild a local feed without recreate](#rebuild-a-local-feed-without-recreate) instead.
+Tools such as `azcopy` and `aws s3 sync` can copy the raw feed files. A raw copy keeps JSON files exactly as they are, including absolute URLs written from `baseURI`. A raw copy is directly usable only at the same public URL. If the URL changes, run `sleet recreate` after the copy to rewrite feed JSON with the new `baseURI`.
 
 ## Restore to a new feed
 
@@ -81,8 +81,6 @@ Use this same approach after a storage-native copy to a new `path`: update `path
 
 If the new `path` does not already contain a raw copy of the old feed, do not use `recreate` against the new source. Download from the old source, initialize the new source, and push the backup folder instead.
 
-For a local feed whose `baseURI` is different from `path`, don't use `recreate`. Update `sleet.json`, then follow [rebuild a local feed without recreate](#rebuild-a-local-feed-without-recreate).
-
 ## Recreate safety
 
 `recreate` checks the feed, downloads all packages to a cache folder or to `--nupkg-path`, destroys the feed, initializes it again, pushes the packages, and validates the result. If the command fails after packages have been downloaded, Sleet keeps the downloaded nupkgs as a backup and prints the folder path. It deletes the folder when the command succeeds, or when it stops because a package failed to download. Use a new or empty folder for `--nupkg-path`, because `recreate` also pushes every package in it to the new feed.
@@ -95,29 +93,6 @@ For a local feed whose `baseURI` is different from `path`, don't use `recreate`.
 - The feed has `.symbols.nupkg` files from the removed symbol server. See [remove the symbol server from a feed](symbol-server.md#remove-the-symbol-server-from-a-feed).
 
 See [recreate fails](troubleshooting.md#recreate-fails) to fix each one. `--force` recreates the feed anyway. It deletes the packages that `recreate` can't back up, and uses the default settings if `sleet.settings.json` can't be read.
-
-## Rebuild a local feed without recreate
-
-`recreate` fails on local feeds whose `baseURI` is different from `path`, such as a folder that a web server serves at `https://example.com/feed/`. It stops with this error and leaves the feed without its packages:
-
-```text
-Something went wrong when recreating the feed. Feed validation has failed.
-```
-
-Run the same steps as separate commands instead. Keep the backup folder outside the feed folder, because `destroy` deletes everything in the feed folder.
-
-```bash
-sleet feed-settings --get-all
-sleet download -o ./backup
-sleet destroy
-sleet init
-sleet push ./backup
-sleet validate
-```
-
-Before the `push` step, reapply each setting that `--get-all` printed with `sleet feed-settings --set key:value`. If the feed used the catalog, add `--with-catalog` to `init`. If the feed had the [package gallery](gallery.md) turned off, add `--set galleryenabled:false` to `init`.
-
-If a failed `recreate` already removed the packages, push the backup folder that the error message printed.
 
 ## Upgrade older feeds
 
@@ -141,7 +116,7 @@ Feeds can also declare `sleet:requiredVersion`; if your client does not satisfy 
 sleet recreate --set catalogenabled:true
 ```
 
-`recreate` turns the setting on, adds the catalog to `index.json`, and adds the packages already on the feed to it. For a local feed whose `baseURI` is different from `path`, use [rebuild a local feed without recreate](#rebuild-a-local-feed-without-recreate) with `init --with-catalog`.
+`recreate` turns the setting on, adds the catalog to `index.json`, and adds the packages already on the feed to it.
 
 ## Move packages from another server
 

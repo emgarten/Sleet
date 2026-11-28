@@ -242,9 +242,6 @@ The [common options](#common-options) are also supported.
 
 `--set` checks every value the same way as [init](#init), before `recreate` downloads or deletes anything. It can't remove a setting. Remove it with [feed-settings](#feed-settings) `--unset` first.
 
-> [!WARNING]
-> `recreate` doesn't work on a local feed whose `baseURI` is different from its `path`, which is the usual setup when a web server hosts the folder. The command fails with `Feed validation has failed` and leaves the feed without its packages. The downloaded packages are kept, and the error shows where. Rebuild these feeds with the steps in [rebuild a local feed without recreate](backup-migration.md#rebuild-a-local-feed-without-recreate) instead.
-
 ```bash
 sleet recreate --source feed --nupkg-path ./backup
 sleet recreate --source feed --set galleryenabled:false --set catalogenabled:true

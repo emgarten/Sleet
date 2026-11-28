@@ -86,6 +86,39 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task GivenALocalFeedWithABaseUriVerifyRecreateKeepsThePackages()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var outputFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var root = UriUtility.CreateUri(target.Root);
+                var baseUri = new Uri("https://example.com/feed/");
+                var fileSystem = new PhysicalFileSystem(cache, root, baseUri);
+
+                await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, log: log, token: TestContext.Current.CancellationToken);
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                new TestNupkg("b", "2.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                var fileSystem2 = new PhysicalFileSystem(cache2, root, baseUri);
+
+                // Act
+                var success = await RecreateCommand.RunAsync(settings, fileSystem2, outputFolder.Root, false, log);
+
+                // Assert
+                success.Should().BeTrue(log.GetMessages(NuGet.Common.LogLevel.Error));
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "b", "2.0.0", "b.2.0.0.nupkg")).Should().BeTrue();
+            }
+        }
+
+        [Fact]
         public async Task GivenThatTheFeedHasNoPackagesVerifyRecreateSucceeds()
         {
             using (var packagesFolder = new TestFolder())
