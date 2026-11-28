@@ -286,7 +286,7 @@ namespace Sleet.AmazonS3.Tests
                 {
                     BucketName = BucketName,
                     UseClientRegion = string.IsNullOrEmpty(ServiceUrl)
-                }, token));
+                }, token), token);
             }
             catch (BucketAlreadyOwnedByYouException)
             {
@@ -298,7 +298,7 @@ namespace Sleet.AmazonS3.Tests
         /// Cloud Storage allows a project about one bucket create or delete every two seconds, and the tests create and
         /// delete buckets in parallel. Retry after a random delay so that the tests that were rejected don't retry together.
         /// </summary>
-        private static async Task RetryTooManyRequestsAsync(Func<Task> request)
+        internal static async Task RetryTooManyRequestsAsync(Func<Task> request, CancellationToken token)
         {
             for (var attempt = 1; ; attempt++)
             {
@@ -309,7 +309,7 @@ namespace Sleet.AmazonS3.Tests
                 }
                 catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests && attempt < 10)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(2 + Random.Shared.NextDouble() * 3));
+                    await Task.Delay(TimeSpan.FromSeconds(2 + Random.Shared.NextDouble() * 3), token);
                 }
             }
         }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -61,23 +60,24 @@ namespace Sleet.AmazonS3.Tests
 
             log($"Found {staleBuckets.Count} test buckets that are more than {StaleAge.TotalHours} hours old.");
 
-            var errors = new ConcurrentQueue<string>();
-            var options = new ParallelOptions() { MaxDegreeOfParallelism = 8, CancellationToken = token };
+            var errors = new List<string>();
 
-            await Parallel.ForEachAsync(staleBuckets, options, async (bucket, cancellationToken) =>
+            // One at a time, since Cloud Storage allows a project about one bucket create or delete every two seconds and the
+            // tests that are running also create and delete buckets
+            foreach (var bucket in staleBuckets)
             {
                 try
                 {
-                    await DeleteBucketAsync(client, bucket.BucketName, cancellationToken);
+                    await DeleteBucketAsync(client, bucket.BucketName, token);
                     log($"Deleted {bucket.BucketName}, created {bucket.CreationDate:u}");
                 }
-                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                catch (Exception ex) when (!token.IsCancellationRequested)
                 {
-                    errors.Enqueue($"{bucket.BucketName}: {ex.Message}");
+                    errors.Add($"{bucket.BucketName}: {ex.Message}");
                 }
-            });
+            }
 
-            return errors.ToList();
+            return errors;
         }
 
         /// <summary>
@@ -90,7 +90,15 @@ namespace Sleet.AmazonS3.Tests
                 try
                 {
                     await DeleteObjectsAsync(client, bucketName, token);
-                    await client.DeleteBucketAsync(bucketName, token);
+
+                    // The same as AmazonS3FileSystem.DeleteBucket, only Amazon S3 gets the client region. With a service url the SDK
+                    // guesses the region from the url or the AWS settings of the machine, which S3 compatible storage may reject.
+                    await AmazonS3TestContext.RetryTooManyRequestsAsync(() => client.DeleteBucketAsync(new DeleteBucketRequest()
+                    {
+                        BucketName = bucketName,
+                        UseClientRegion = string.IsNullOrEmpty(AmazonS3TestContext.ServiceUrl)
+                    }, token), token);
+
                     return;
                 }
                 catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound && attempt > 1)
