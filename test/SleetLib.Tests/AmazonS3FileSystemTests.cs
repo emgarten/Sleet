@@ -105,6 +105,44 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task AmazonS3FileSystem_Destroy_WithTheBucketAsRootDeletesTheFeedAndSkipsNestedFeeds()
+        {
+            using (var cache = new LocalCache())
+            {
+                var client = AmazonS3TestUtility.CreateClient();
+                client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new ListObjectsV2Response
+                    {
+                        S3Objects = new List<S3Object>
+                        {
+                            new S3Object { Key = "feed/index.json" },
+                            new S3Object { Key = "feed/sleet.settings.json" },
+                            new S3Object { Key = "feed/flatcontainer/a/index.json" },
+                            new S3Object { Key = "feed/nested/index.json" },
+                            new S3Object { Key = "feed/nested/sleet.settings.json" },
+                            new S3Object { Key = "feed/nested/flatcontainer/b/index.json" }
+                        }
+                    });
+
+                // The path is the bucket and the feed is in feedSubPath, so the feed's own files are in a sub folder of the root
+                var root = AmazonS3TestUtility.RootUri();
+                var fileSystem = new AmazonS3FileSystem(cache, root, new Uri(root, "feed/"), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None, feedSubPath: "feed");
+                var log = new TestLogger();
+
+                var success = await fileSystem.Destroy(log, TestContext.Current.CancellationToken);
+
+                success.Should().BeTrue();
+                log.GetMessages(LogLevel.Warning).Should().Contain("Skipping https://test-bucket.s3.amazonaws.com/feed/nested/, it contains another feed.");
+                fileSystem.Files.Values.Where(e => e.HasChanges).Select(e => e.EntityUri.AbsoluteUri).Should().BeEquivalentTo(new[]
+                {
+                    "https://test-bucket.s3.amazonaws.com/feed/index.json",
+                    "https://test-bucket.s3.amazonaws.com/feed/sleet.settings.json",
+                    "https://test-bucket.s3.amazonaws.com/feed/flatcontainer/a/index.json"
+                });
+            }
+        }
+
+        [Fact]
         public async Task AmazonS3FileSystem_Validate_LogsErrorWhenBucketMissingAndCachesResult()
         {
             using (var cache = new LocalCache())

@@ -224,7 +224,7 @@ With `--force`, `recreate` doesn't stop for these problems. It deletes the `.nup
 
 If you copy packages out of the feed to keep them, don't pass that folder to `--nupkg-path`, because `recreate` deletes that folder when it succeeds.
 
-If the listed `.nupkg` files belong to another feed in a sub folder of the same container or bucket, `recreate` would delete that feed too. See [what feeds in the same container or bucket share](multiple-feeds.md#what-feeds-in-the-same-container-or-bucket-share).
+`recreate` keeps other feeds in sub folders of the feed and doesn't list their `.nupkg` files. If the listed files are in a sub folder that holds another feed, that feed is missing its `index.json` or `sleet.settings.json`, so `recreate` would delete it. See [destroy](commands.md#destroy).
 
 ## NuGet can't read the feed
 

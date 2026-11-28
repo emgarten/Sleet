@@ -219,7 +219,9 @@ sleet destroy [options]
 Only the [common options](#common-options) are supported.
 
 > [!WARNING]
-> `destroy` deletes every file under the feed root, not only the files Sleet created. If the feed doesn't use `feedSubPath`, that is every file in the Azure container or S3 bucket, including other feeds that use a sub path in the same container or bucket. For a local feed it also deletes every subfolder. Run [download](#download) first if you might need the packages.
+> `destroy` deletes every file under the feed root, not only the files Sleet created. If the feed doesn't use `feedSubPath`, that is every file in the Azure container or S3 bucket. For a local feed it also deletes every subfolder. Run [download](#download) first if you might need the packages.
+
+`destroy` keeps other feeds in sub folders of the feed, such as feeds that use a sub path in the same container or bucket. A sub folder is another feed when it has both an `index.json` and a `sleet.settings.json` file. For each one, `destroy` logs `Skipping {folder}, it contains another feed.` A damaged feed that is missing one of these files is deleted.
 
 ## recreate
 

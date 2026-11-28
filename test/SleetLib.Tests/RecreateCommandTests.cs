@@ -381,6 +381,44 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task GivenAFeedWithAnotherFeedInASubFolderVerifyRecreateKeepsTheOtherFeed()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var nestedPackagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var outputFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            using (var cache3 = new LocalCache())
+            using (var cache4 = new LocalCache())
+            {
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var nestedRoot = Path.Combine(target.Root, "nested");
+                Directory.CreateDirectory(nestedRoot);
+
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var nestedFileSystem = new PhysicalFileSystem(cache2, UriUtility.CreateUri(nestedRoot));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+                await InitCommand.RunAsync(settings, nestedFileSystem, log);
+
+                new TestNupkg("a", "1.0").Save(packagesFolder.Root);
+                new TestNupkg("b", "1.0").Save(nestedPackagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder }, false, false, log);
+                await PushCommand.RunAsync(settings, nestedFileSystem, new List<string>() { nestedPackagesFolder }, false, false, log);
+
+                // The nested feed's package isn't one of this feed's packages, so recreate doesn't need --force
+                var success = await RecreateCommand.RunAsync(settings, new PhysicalFileSystem(cache3, UriUtility.CreateUri(target.Root)), outputFolder, false, log);
+
+                success.Should().BeTrue();
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+                File.Exists(Path.Combine(nestedRoot, "flatcontainer", "b", "1.0.0", "b.1.0.0.nupkg")).Should().BeTrue();
+                (await ValidateCommand.RunAsync(settings, new PhysicalFileSystem(cache4, UriUtility.CreateUri(nestedRoot)), log)).Should().BeTrue();
+            }
+        }
+
+        [Fact]
         public async Task GivenThatThePackageIndexIsCorruptVerifyRecreateFailsWithoutForce()
         {
             using (var packagesFolder = new TestFolder())

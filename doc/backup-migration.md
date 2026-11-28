@@ -3,7 +3,7 @@
 Use `sleet download` to back up package files and to move packages to a new feed. This page also covers URL changes, feed upgrades, and migration from other NuGet servers.
 
 > [!WARNING]
-> `sleet destroy` deletes every file under the feed root. On Azure and S3 feeds without `feedSubPath`, that can mean every object in the container or bucket, including unrelated files and other feeds. `sleet recreate` calls destroy after downloading packages.
+> `sleet destroy` deletes every file under the feed root. On Azure and S3 feeds without `feedSubPath`, that can mean every object in the container or bucket, including unrelated files. It keeps [other feeds in sub folders](commands.md#destroy). `sleet recreate` calls destroy after downloading packages.
 
 ## Back up packages
 
