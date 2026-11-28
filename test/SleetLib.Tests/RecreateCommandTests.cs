@@ -444,6 +444,98 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task GivenThatThePackageIndexHasAnInvalidIdVerifyRecreateFailsWithoutForce()
+        {
+            using (var root = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                var feedRoot = Path.Combine(root, "feed");
+                var packagesRoot = Path.Combine(root, "packages");
+                var nupkgsRoot = Path.Combine(root, "nupkgs");
+                Directory.CreateDirectory(packagesRoot);
+
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(feedRoot));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+
+                var nupkg = new TestNupkg("a", "1.0.0").Save(packagesRoot);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesRoot }, false, false, log);
+
+                var feedNupkgPath = TestUtility.AddPackageWithInvalidId(feedRoot, nupkg);
+                var packageIndexPath = Path.Combine(feedRoot, "sleet.packageindex.json");
+                var packageIndexJson = File.ReadAllText(packageIndexPath);
+
+                // Recreate
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(feedRoot));
+                var success = await RecreateCommand.RunAsync(settings, fileSystem2, nupkgsRoot, false, log);
+
+                success.Should().BeFalse();
+                var errors = log.GetMessages(NuGet.Common.LogLevel.Error);
+                errors.Should().Contain("Unable to download ../escape 1.0.0, the package id is not valid.");
+                errors.Should().Contain("Unable to recreate the feed due to errors download packages. Use --force to skip this check.");
+                File.Exists(Path.Combine(root, "escape", "escape.1.0.0.nupkg")).Should().BeFalse("files must not be written outside of the nupkg folder");
+
+                // The feed is unchanged
+                File.Exists(Path.Combine(feedRoot, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+                File.Exists(feedNupkgPath).Should().BeTrue();
+                File.ReadAllText(packageIndexPath).Should().Be(packageIndexJson);
+            }
+        }
+
+        [Fact]
+        public async Task GivenThatThePackageIndexHasAnInvalidIdVerifyRecreateWithForceRemovesThePackage()
+        {
+            using (var root = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            using (var cache3 = new LocalCache())
+            {
+                var feedRoot = Path.Combine(root, "feed");
+                var packagesRoot = Path.Combine(root, "packages");
+                var nupkgsRoot = Path.Combine(root, "nupkgs");
+                Directory.CreateDirectory(packagesRoot);
+
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(feedRoot));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+
+                var nupkg = new TestNupkg("a", "1.0.0").Save(packagesRoot);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesRoot }, false, false, log);
+
+                var feedNupkgPath = TestUtility.AddPackageWithInvalidId(feedRoot, nupkg);
+
+                // Recreate
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(feedRoot));
+                var success = await RecreateCommand.RunAsync(settings, fileSystem2, nupkgsRoot, true, log);
+
+                success.Should().BeTrue();
+                log.GetMessages().Should().Contain("Unable to download ../escape 1.0.0, the package id is not valid.");
+                File.Exists(Path.Combine(root, "escape", "escape.1.0.0.nupkg")).Should().BeFalse("files must not be written outside of the nupkg folder");
+
+                // Only the valid package is in the new feed
+                var fileSystem3 = new PhysicalFileSystem(cache3, UriUtility.CreateUri(feedRoot));
+
+                var packageSets = await new PackageIndex(new SleetContext()
+                {
+                    Token = TestContext.Current.CancellationToken,
+                    LocalSettings = settings,
+                    Log = log,
+                    Source = fileSystem3,
+                    SourceSettings = await FeedSettingsUtility.GetSettingsOrDefault(fileSystem3, log, TestContext.Current.CancellationToken)
+                }).GetPackageSetsAsync();
+
+                packageSets.Packages.Index.Should().ContainSingle().Which.Id.Should().Be("a");
+                File.Exists(Path.Combine(feedRoot, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+                File.Exists(feedNupkgPath).Should().BeFalse();
+            }
+        }
+
+        [Fact]
         public async Task GivenThatTheSettingsAreCorruptVerifyRecreateFailsWithoutForce()
         {
             using (var packagesFolder = new TestFolder())

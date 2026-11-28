@@ -152,6 +152,26 @@ namespace SleetLib.Tests
             });
         }
 
+        /// <summary>
+        /// Add the package id ../escape to the package index of a local feed, with a copy of nupkg at the feed path the id maps to.
+        /// Without an id check a download writes it to ../escape/escape.1.0.0.nupkg relative to the output folder.
+        /// Returns the path of the nupkg in the feed.
+        /// </summary>
+        public static string AddPackageWithInvalidId(string feedRoot, FileInfo nupkg)
+        {
+            // flatcontainer/../escape/1.0.0/../escape.1.0.0.nupkg resolves to escape/escape.1.0.0.nupkg
+            var nupkgPath = Path.Combine(feedRoot, "escape", "escape.1.0.0.nupkg");
+            Directory.CreateDirectory(Path.GetDirectoryName(nupkgPath));
+            nupkg.CopyTo(nupkgPath);
+
+            UpdateJson(Path.Combine(feedRoot, "sleet.packageindex.json"), json =>
+            {
+                ((JObject)json["packages"])["../escape"] = new JArray("1.0.0");
+            });
+
+            return nupkgPath;
+        }
+
         private static void UpdateJson(string path, Action<JObject> update)
         {
             var json = JObject.Parse(File.ReadAllText(path));
