@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Newtonsoft.Json.Linq;
 using NuGet.Test.Helpers;
 using Sleet;
 using Xunit;
@@ -220,15 +219,7 @@ namespace SleetLib.Tests
                 var nupkg = new TestNupkg("a", "1.0.0").Save(packagesRoot);
                 await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesRoot }, false, false, log);
 
-                // Add an id with a parent segment to the index, and a nupkg at the feed path it maps to.
-                var indexPath = Path.Combine(feedRoot, "sleet.packageindex.json");
-                var index = JObject.Parse(File.ReadAllText(indexPath));
-                ((JObject)index["packages"])["../escape"] = new JArray("1.0.0");
-                File.WriteAllText(indexPath, index.ToString());
-
-                var feedNupkgPath = Path.Combine(feedRoot, "escape", "escape.1.0.0.nupkg");
-                Directory.CreateDirectory(Path.GetDirectoryName(feedNupkgPath));
-                nupkg.CopyTo(feedNupkgPath);
+                TestUtility.AddPackageWithInvalidId(feedRoot, nupkg);
 
                 var success = await DownloadCommand.RunAsync(settings, fileSystem2, outputRoot, false, log);
 
