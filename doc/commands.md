@@ -149,7 +149,7 @@ sleet delete --id <id> [--version <version>] [options]
 | `-i`, `--id` | Package id to delete. Required. |
 | `-v`, `--version` | Package version to delete. If you leave it out, all versions of the package are deleted. |
 | `-f`, `--force` | Don't fail if the package isn't on the feed. |
-| `-r`, `--reason` | Accepted, but not stored in the feed by current versions of Sleet. |
+| `-r`, `--reason` | Reason for deleting the package. Saved in the [catalog](feed-settings.md#catalogenabled) when the catalog is on. |
 
 The [common options](#common-options) are also supported.
 
