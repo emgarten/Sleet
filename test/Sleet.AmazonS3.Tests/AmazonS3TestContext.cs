@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,11 +43,30 @@ namespace Sleet.AmazonS3.Tests
         public AmazonS3TestContext(string acl = null)
         {
             this.acl = acl;
-            BucketName = $"sleet-test-{Guid.NewGuid().ToString()}";
+            BucketName = TestBucketCleanup.NewBucketName();
             LocalCache = new LocalCache();
             LocalSettings = new LocalSettings();
 
+            if (string.IsNullOrEmpty(ServiceUrl))
+            {
+                Uri = AmazonS3Utility.GetBucketPath(BucketName, Region);
+            }
+            else
+            {
+                // S3 compatible storage uses path style urls
+                Uri = new Uri($"{ServiceUrl.TrimEnd('/')}/{BucketName}/");
+            }
+
             // Client used by the tests to create, inspect and delete the bucket
+            Client = CreateClient();
+            Logger = new TestLogger();
+        }
+
+        /// <summary>
+        /// Create a client for the test account, or for RustFS in local-env.
+        /// </summary>
+        public static AmazonS3Client CreateClient()
+        {
             var config = new AmazonS3Config()
             {
                 Timeout = TimeSpan.FromSeconds(100)
@@ -57,7 +75,6 @@ namespace Sleet.AmazonS3.Tests
             if (string.IsNullOrEmpty(ServiceUrl))
             {
                 config.RegionEndpoint = RegionEndpoint.GetBySystemName(Region);
-                Uri = AmazonS3Utility.GetBucketPath(BucketName, Region);
             }
             else
             {
@@ -65,7 +82,6 @@ namespace Sleet.AmazonS3.Tests
                 config.ServiceURL = ServiceUrl;
                 config.AuthenticationRegion = Region;
                 config.ForcePathStyle = true;
-                Uri = new Uri($"{ServiceUrl.TrimEnd('/')}/{BucketName}/");
 
                 if (DisablePayloadSigning)
                 {
@@ -75,8 +91,7 @@ namespace Sleet.AmazonS3.Tests
                 }
             }
 
-            Client = new AmazonS3Client(AccessKeyId, SecretAccessKey, config);
-            Logger = new TestLogger();
+            return new AmazonS3Client(AccessKeyId, SecretAccessKey, config);
         }
 
         /// <summary>
@@ -221,42 +236,30 @@ namespace Sleet.AmazonS3.Tests
             });
         }
 
+        /// <summary>
+        /// Delete the test bucket. If it fails, DisposeAsync tries again.
+        /// </summary>
         public async Task CleanupAsync()
         {
-            cleanupDone = true;
-
-            try
+            if (!cleanupDone)
             {
-                var s3Objects = (await AmazonS3FileSystemAbstraction
-                    .GetFilesAsync(Client, BucketName, CancellationToken.None))
-                    .Select(x => new KeyVersion { Key = x.Key })
-                    .ToArray();
-
-                if (s3Objects.Any())
-                {
-                    await AmazonS3FileSystemAbstraction.RemoveMultipleFilesAsync(
-                        Client,
-                        BucketName,
-                        s3Objects,
-                        CancellationToken.None);
-                }
-
-                await RetryTooManyRequestsAsync(() => Client.DeleteBucketAsync(BucketName));
-            }
-            catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-            {
-                // The bucket wasn't created, or the test deleted it
+                // Not the token of the test, so a cancelled test still deletes its bucket
+                await TestBucketCleanup.DeleteBucketAsync(Client, BucketName, CancellationToken.None);
+                cleanupDone = true;
             }
         }
 
         public async ValueTask DisposeAsync()
         {
             GC.SuppressFinalize(this);
-            LocalCache.Dispose();
 
-            if (!cleanupDone)
+            try
             {
                 await CleanupAsync();
+            }
+            finally
+            {
+                LocalCache.Dispose();
             }
         }
 
@@ -283,7 +286,7 @@ namespace Sleet.AmazonS3.Tests
                 {
                     BucketName = BucketName,
                     UseClientRegion = string.IsNullOrEmpty(ServiceUrl)
-                }, token));
+                }, token), token);
             }
             catch (BucketAlreadyOwnedByYouException)
             {
@@ -295,7 +298,7 @@ namespace Sleet.AmazonS3.Tests
         /// Cloud Storage allows a project about one bucket create or delete every two seconds, and the tests create and
         /// delete buckets in parallel. Retry after a random delay so that the tests that were rejected don't retry together.
         /// </summary>
-        private static async Task RetryTooManyRequestsAsync(Func<Task> request)
+        internal static async Task RetryTooManyRequestsAsync(Func<Task> request, CancellationToken token)
         {
             for (var attempt = 1; ; attempt++)
             {
@@ -306,7 +309,7 @@ namespace Sleet.AmazonS3.Tests
                 }
                 catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests && attempt < 10)
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(2 + Random.Shared.NextDouble() * 3));
+                    await Task.Delay(TimeSpan.FromSeconds(2 + Random.Shared.NextDouble() * 3), token);
                 }
             }
         }
