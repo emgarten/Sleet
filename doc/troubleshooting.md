@@ -74,7 +74,6 @@ A local feed defined with environment variables needs an absolute `SLEET_FEED_PA
 | --- | --- |
 | `No valid combination of account information found.` | A connection string that isn't in double quotes. `;` starts a comment in `.netconfig`, so the value gets cut off. |
 | `Missing path for account.` | A Windows path with single backslashes. Use `/` or `\\`. |
-| `Can not add property ... Property with the same name already exists on object.` | The same property of a source is set in two `.netconfig` files. |
 
 See [.netconfig](client-settings.md#netconfig).
 

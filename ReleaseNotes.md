@@ -57,6 +57,8 @@
 * Fixed `sleet download` and `sleet recreate` writing packages outside of the output folder when the feed index has an invalid package id. Packages with an invalid id now fail to download
 * Added `-o` as a short form of `create-config --output`
 * Added `-?` as an alias for `--help`
+* Fixed a relative `path` in a `.netconfig` file being resolved from the current folder instead of from the folder of the file that sets it [Issue](https://github.com/emgarten/Sleet/issues/258)
+* Fixed Sleet failing with `Can not add property` when a source property is set more than once in `.netconfig` files, such as in a parent folder and in the current folder. Sleet uses the value from the first file in the [lookup order](doc/client-settings.md#where-sleet-looks-for-netconfig), and the first value in that file [Issue](https://github.com/emgarten/Sleet/issues/254)
 
 ## 7.2.0
 * Added `--verbosity <level>` (`-V`) option to control console output

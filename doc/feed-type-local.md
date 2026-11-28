@@ -41,7 +41,7 @@ Relative `path` values are resolved relative to the folder that contains `sleet.
 Cannot use a relative 'path' without a sleet.json file.
 ```
 
-In a `.netconfig` file, use an absolute `path`. A relative path there is resolved from the current folder, not from the folder of the `.netconfig` file.
+In `.netconfig` files, a relative `path` is resolved from the folder of the file that sets it.
 
 If the settings file contains more than one source, pass `-s` or `--source` with the source name.
 
