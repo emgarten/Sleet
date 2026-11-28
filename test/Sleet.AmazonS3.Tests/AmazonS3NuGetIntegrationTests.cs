@@ -47,6 +47,11 @@ namespace Sleet.AmazonS3.Tests
                 packageResults.Count.Should().Be(1);
                 packageResults[0].ToIdentityString().Should().Be("1.0.0");
 
+                // NuGet looks for every package in every source. Amazon S3 returns 403 instead of 404 for a missing file unless
+                // anyone can list the bucket, and NuGet fails on a 403.
+                var missingResults = await resource.GetAllVersionsAsync("packageB", sourceContext, NullLogger.Instance, TestContext.Current.CancellationToken);
+                missingResults.Should().BeEmpty();
+
                 await testContext.CleanupAsync();
             }
         }

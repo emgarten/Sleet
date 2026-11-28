@@ -43,7 +43,7 @@ Set `baseURI` before the first push. To change it on an existing feed, see [chan
 
 ## Keep the storage private
 
-When Sleet creates a container or bucket on the first push, it makes it public. Create it yourself first:
+When Sleet creates a container or bucket on the first push, it makes it public, and anyone can list the files in it. Create it yourself first:
 
 - **Azure**: create the container before the first push. New containers are private by default. Sleet doesn't change the access level of a container that already exists.
 
@@ -51,7 +51,7 @@ When Sleet creates a container or bucket on the first push, it makes it public. 
   az storage container create --name feed --account-name myaccount --auth-mode login
   ```
 
-- **Amazon S3**: create the bucket before the first push and leave Block Public Access on. Sleet doesn't change the policy or public access settings of a bucket that already exists. See [create the bucket yourself](feed-type-s3.md#create-the-bucket-yourself) for the commands, and skip the public policy.
+- **Amazon S3**: create the bucket before the first push and leave Block Public Access on. Sleet doesn't change the policy or public access settings of a bucket that already exists. See [create the bucket yourself](feed-type-s3.md#create-the-bucket-yourself) for the commands, and skip the public policy. To make a bucket that Sleet created private, see [make a public bucket private](private-feed-s3.md#make-a-public-bucket-private).
 - **Local folder**: make sure the web server only serves the feed folder to signed-in users.
 
 ## Features that need anonymous access

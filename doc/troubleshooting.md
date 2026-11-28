@@ -250,7 +250,7 @@ NuGet couldn't get `index.json`. Common causes:
 
 NuGet treats `401` and `403` responses as a sign-in problem. Restore fails, and Visual Studio asks for a user name and password.
 
-- **Public S3 feed**: without `s3:ListBucket`, S3 returns `403` instead of `404` for files that don't exist. NuGet checks every source for every package, so this breaks restores of packages that aren't on the Sleet feed. See [fix 403 responses for missing packages](feed-type-s3.md#fix-403-responses-for-missing-packages).
+- **Public S3 feed**: without `s3:ListBucket`, S3 returns `403` instead of `404` for files that don't exist. NuGet checks every source for every package, so this breaks restores of packages that aren't on the Sleet feed, with `NU1301`. Buckets that Sleet 8.0.0 or later creates allow `s3:ListBucket`. For other buckets, see [fix 403 responses for missing packages](feed-type-s3.md#fix-403-responses-for-missing-packages).
 - **CloudFront in front of a private bucket**: CloudFront passes on the same `403` for missing files. See [convert origin 403 responses](private-feed-s3.md#convert-origin-403-responses).
 - **Feed behind a proxy that asks for a password**: NuGet needs credentials for the source. See [sources that need credentials](consume-feed.md#sources-that-need-credentials).
 
