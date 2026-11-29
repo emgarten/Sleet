@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Xunit;
@@ -39,9 +40,7 @@ namespace Sleet.AmazonS3.Tests
 
                 await testContext.CleanupAsync();
 
-                // A new file system, since HasBucket caches the result
-                var fileSystem = await testContext.CreateFileSystemAsync();
-                (await fileSystem.HasBucket(testContext.Logger, TestContext.Current.CancellationToken)).Should().BeFalse();
+                (await HasBucketAfterDeleteAsync(testContext, TestContext.Current.CancellationToken)).Should().BeFalse();
 
                 // Deleting a bucket that doesn't exist succeeds, the same as for a test that fails before it creates its bucket
                 await TestBucketCleanup.DeleteBucketAsync(testContext.Client, testContext.BucketName, TestContext.Current.CancellationToken);
@@ -84,6 +83,26 @@ namespace Sleet.AmazonS3.Tests
             var utcNow = DateTime.UtcNow;
 
             TestBucketCleanup.IsStale(bucketName, utcNow.AddDays(-30), utcNow).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Cloud Storage can still find a bucket for about 100ms after the delete request returns, so check again until the
+        /// bucket isn't found. A new file system for each check, since HasBucket caches the result.
+        /// </summary>
+        private static async Task<bool> HasBucketAfterDeleteAsync(AmazonS3TestContext testContext, CancellationToken token)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                var fileSystem = await testContext.CreateFileSystemAsync();
+                var hasBucket = await fileSystem.HasBucket(testContext.Logger, token);
+
+                if (!hasBucket || attempt == 10)
+                {
+                    return hasBucket;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1), token);
+            }
         }
     }
 }
