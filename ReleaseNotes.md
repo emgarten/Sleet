@@ -39,6 +39,7 @@
 * `sleet recreate` checks the feed before it changes anything, and lists every problem it finds with a fix for each. Use `--force` to recreate the feed anyway
   * Stops if the feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example when that file is missing. Before, `recreate` deleted those packages without backing them up
   * With `--force`, recreates a feed whose `sleet.settings.json` or `sleet.packageindex.json` can't be read. Before, it failed on these files. The new feed uses the default settings if `sleet.settings.json` can't be read, and `recreate` deletes all packages if `sleet.packageindex.json` can't be read
+* `sleet recreate` upgrades feeds made by Sleet versions older than 2.2.0. Before, it needed `--force` for these feeds, even though their error message said to run `sleet recreate` [Issue](https://github.com/emgarten/Sleet/issues/259)
 * Fixed `sleet recreate` leaving a local feed without its packages when the feed's `baseURI` is different from its `path` [Issue](https://github.com/emgarten/Sleet/issues/257)
   * `sleet destroy` and `sleet recreate` no longer log `Failed to upload` retry warnings on Azure feeds that set `baseURI`
 * Added a `provider` setting for `s3` feeds hosted on S3 compatible storage
@@ -63,8 +64,13 @@
 * Creating a bucket on S3 compatible storage skips the Amazon S3 public access block and object ownership settings if the service does not support them
 * S3 feeds retry creating or deleting a bucket when the service responds with `429 Too Many Requests`. Cloud Storage allows a project about one bucket create or delete every 2 seconds
 * Fixed the file path shown in verbose S3 log messages
+* Creating an Azure container on a storage account that doesn't allow anonymous access now fails with an error that explains how to fix it, instead of `PublicAccessNotPermitted` [Issue](https://github.com/emgarten/Sleet/issues/264)
 * Renamed `createconfig` to `create-config` so all commands use dashes
   * `createconfig` still works but is no longer shown in help
+* `sleet create-config --azure` creates a template that signs in with Microsoft Entra ID, with a `path` instead of a placeholder `connectionString` [Issue](https://github.com/emgarten/Sleet/issues/266)
+* `sleet create-config` no longer writes the unused `username` and `useremail` properties, and Sleet no longer reads them [Issue](https://github.com/emgarten/Sleet/issues/261)
+* The feed that Sleet creates from `SLEET_FEED_` [environment variables](doc/environment-variables.md) is now named `environment_feed`. `--source` still accepts the old misspelled name `envirnoment_feed` [Issue](https://github.com/emgarten/Sleet/issues/263)
+* Updated error messages that linked to the AWS SDK for .NET v2 credentials docs [Issue](https://github.com/emgarten/Sleet/issues/262), or told you to run `sleet.exe init` [Issue](https://github.com/emgarten/Sleet/issues/265)
 * Renamed the `download` option `--output-path` to `--output`
   * `--output-path` still works but is no longer shown in help
 * Fixed `sleet download` and `sleet recreate` writing packages outside of the output folder when the feed index has an invalid package id. Packages with an invalid id now fail to download

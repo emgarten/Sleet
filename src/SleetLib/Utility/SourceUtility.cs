@@ -93,7 +93,7 @@ namespace Sleet
 
             if (!validInit)
             {
-                throw new InvalidOperationException($"{fileSystem.BaseURI} is missing sleet files. Use 'sleet.exe init' to create a new feed.");
+                throw new InvalidOperationException($"{fileSystem.BaseURI} is missing sleet files. Use 'sleet init' to create a new feed.");
             }
         }
 

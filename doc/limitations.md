@@ -61,5 +61,4 @@ Clients can take a while to see a new version. NuGet caches the version list of 
 
 These are problems in the current version of Sleet. Each one links to its issue on GitHub, where you can follow the fix.
 
-- Feeds made with Sleet versions older than 2.2.0 need `recreate --force` to upgrade, even though the error message says to run `recreate` ([#259](https://github.com/emgarten/Sleet/issues/259)). See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
 - The Amazon S3 lock isn't atomic, doesn't expire, and is shared by all feeds in a bucket ([#252](https://github.com/emgarten/Sleet/issues/252)). See [Amazon S3 locks](locking.md#amazon-s3-locks).

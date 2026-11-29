@@ -639,6 +639,85 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task CreateFileSystemAsync_WithEnvironmentFeed_AcceptsOldMisspelledName()
+        {
+            using (var testDir = new TestFolder())
+            {
+                var mappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["SLEET_FEED_TYPE"] = "local",
+                    ["SLEET_FEED_PATH"] = testDir.Root
+                };
+
+                using (new EnvironmentVariableScope(("SLEET_FEED_TYPE", null), ("SLEET_FEED_PATH", null)))
+                {
+                    var settings = LocalSettings.Load("none", mappings);
+                    var cache = new LocalCache();
+
+                    var result = await FileSystemFactory.CreateFileSystemAsync(settings, cache, "envirnoment_feed", NullLogger.Instance);
+
+                    var fileSystem = Assert.IsType<PhysicalFileSystem>(result);
+                    fileSystem.Root.LocalPath.TrimEnd(Path.DirectorySeparatorChar).Should().Be(testDir.Root.TrimEnd(Path.DirectorySeparatorChar));
+                }
+            }
+        }
+
+        [Fact]
+        public async Task CreateFileSystemAsync_WithSettingsFileSourceNamedEnvironmentFeed_DoesNotAcceptOldMisspelledName()
+        {
+            using (var testDir = new TestFolder())
+            {
+                var settings = CreateSettings("environment_feed", new JObject
+                {
+                    ["type"] = "local",
+                    ["path"] = testDir.Root
+                });
+                settings.Path = Path.Combine(testDir.Root, "sleet.json");
+                var cache = new LocalCache();
+
+                var result = await FileSystemFactory.CreateFileSystemAsync(settings, cache, "envirnoment_feed", NullLogger.Instance);
+
+                result.Should().BeNull();
+            }
+        }
+
+        [Fact]
+        public async Task CreateFileSystemAsync_WithSourceNamedOldEnvironmentFeedName_UsesThatSource()
+        {
+            using (var testDir = new TestFolder())
+            {
+                var oldNamePath = Path.Combine(testDir.Root, "old-name");
+                var settings = new LocalSettings
+                {
+                    Json = new JObject
+                    {
+                        ["sources"] = new JArray
+                        {
+                            new JObject
+                            {
+                                ["name"] = "environment_feed",
+                                ["type"] = "local",
+                                ["path"] = Path.Combine(testDir.Root, "new-name")
+                            },
+                            new JObject
+                            {
+                                ["name"] = "envirnoment_feed",
+                                ["type"] = "local",
+                                ["path"] = oldNamePath
+                            }
+                        }
+                    }
+                };
+                var cache = new LocalCache();
+
+                var result = await FileSystemFactory.CreateFileSystemAsync(settings, cache, "envirnoment_feed", NullLogger.Instance);
+
+                var fileSystem = Assert.IsType<PhysicalFileSystem>(result);
+                fileSystem.Root.LocalPath.TrimEnd(Path.DirectorySeparatorChar).Should().Be(oldNamePath);
+            }
+        }
+
+        [Fact]
         public async Task CreateFileSystemAsync_WithAzureType_WithPathOnly_CreatesAzureFileSystem()
         {
             var settings = CreateSettings("azure", new JObject

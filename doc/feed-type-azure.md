@@ -31,7 +31,7 @@ Create a starter `sleet.json` file:
 sleet create-config --azure
 ```
 
-The template uses a connection string. Replace the source with one that uses `path`, and delete the `connectionString` property:
+The template signs in with Entra ID. Set `container` and `path` for your storage account:
 
 sleet.json:
 
@@ -63,7 +63,7 @@ sleet.json:
 | `path` | The container URL. Sleet uses it to find the storage account and to sign in with Entra ID. It must start with the URL of the container. |
 | `baseURI` | Optional URL written into the feed files, such as a CDN URL. See [CDN and caching](cdn-caching.md). |
 
-When `path` is set and `connectionString` isn't, Sleet signs in with Entra ID. If a `connectionString` property is present, even with the empty template value, Sleet uses it instead and fails with an error such as `Invalid connectionString for azure account.` For all properties, see [Azure properties](client-settings.md#azure-properties).
+When `path` is set and `connectionString` isn't, Sleet signs in with Entra ID. If a `connectionString` property is present, Sleet uses it instead. Before Sleet 8.0 the template had an empty `connectionString`, which fails with `Invalid connectionString for azure account.` Delete it to sign in with Entra ID. For all properties, see [Azure properties](client-settings.md#azure-properties).
 
 ## Push packages
 

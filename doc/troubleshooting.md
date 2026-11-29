@@ -50,7 +50,7 @@ Unable to find source. Verify that the --source parameter is correct and that sl
 
 No source has the name passed to `--source`. Names aren't case-sensitive. Check that Sleet reads the settings file you expect: a `sleet.json` in a parent folder is used before a `.netconfig` in the current folder.
 
-If the settings come from environment variables, the source name is `envirnoment_feed`, with that spelling. See [feed variables](environment-variables.md#feed-variables).
+If the settings come from environment variables, the source name is `environment_feed`. See [feed variables](environment-variables.md#feed-variables).
 
 ### No sources in the settings file
 
@@ -90,10 +90,10 @@ The feed was created with a different `baseURI` or `path`. If you changed the se
 ### Feed uses an older version of Sleet
 
 ```text
-https://myaccount.blob.core.windows.net/feed/ uses an older version of Sleet: 2.1.0. Upgrade the feed to 7.2.0 by running 'Sleet recreate' against this feed.
+https://myaccount.blob.core.windows.net/feed/ uses an older version of Sleet: 2.1.0. Upgrade the feed to 8.0.0 by running 'sleet recreate' against this feed.
 ```
 
-Feeds made by Sleet versions older than 2.2.0 must be rebuilt. `recreate` runs the same check, so use `sleet recreate --force`. See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
+Feeds made by Sleet versions older than 2.2.0 must be rebuilt. Run `sleet recreate` against the feed. See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
 
 ### Feed requires a newer version of Sleet
 
@@ -106,7 +106,7 @@ A newer version of Sleet changed the feed. The error can also say `requires Slee
 ### Feed is missing Sleet files
 
 ```text
-https://myaccount.blob.core.windows.net/feed/ is missing sleet files. Use 'sleet.exe init' to create a new feed.
+https://myaccount.blob.core.windows.net/feed/ is missing sleet files. Use 'sleet init' to create a new feed.
 ```
 
 The storage exists, but there's no `index.json` at the feed root. Only `push` and `init` set up a new feed. If the feed should already exist, check `path` and `feedSubPath`, since they may point to the wrong folder.
@@ -126,6 +126,14 @@ Unable to use feed. Create the appropriate feed folder/container/bucket to conti
 ```
 
 The folder, container, or bucket doesn't exist. The line before the error shows which one. Only `push` and `init` create it. Check the name in the settings, or run `sleet init`.
+
+### Unable to create an Azure container
+
+```text
+Unable to create container https://myaccount.blob.core.windows.net/feed, the storage account doesn't allow anonymous access (PublicAccessNotPermitted). Sleet creates containers with anonymous read access so that NuGet can read the feed. Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private. Sleet doesn't change the access level of an existing container. See: https://github.com/emgarten/Sleet/blob/main/doc/feed-type-azure.md#allow-anonymous-read-access
+```
+
+`push` and `init` create the container when it doesn't exist. Storage accounts created since November 2023 don't allow anonymous access by default. To allow it, see [allow anonymous read access](feed-type-azure.md#allow-anonymous-read-access). To keep the feed private, see [keep the storage private](private-feeds.md#keep-the-storage-private).
 
 ### Feed sub path mismatch
 

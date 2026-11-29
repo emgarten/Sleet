@@ -74,10 +74,6 @@ namespace Sleet
                     // Use .netconfig only if at least one sleet setting is found.
 
                     json = new JObject(new JProperty("config", new JObject()));
-                    if (config.TryGetString("sleet", "username", out var username))
-                        json["username"] = username;
-                    if (config.TryGetString("sleet", "useremail", out var useremail))
-                        json["useremail"] = useremail;
                     if (config.TryGetNumber("sleet", "feedLockTimeoutMinutes", out var feedLockTimeoutMinutes))
                         json["config"]!["feedLockTimeoutMinutes"] = feedLockTimeoutMinutes;
                     if (config.TryGetBoolean("sleet", "proxy-useDefaultCredentials", out var useDefaultCredentials))
