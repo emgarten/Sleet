@@ -64,6 +64,15 @@
 * Creating a bucket on S3 compatible storage skips the Amazon S3 public access block and object ownership settings if the service does not support them
 * S3 feeds retry creating or deleting a bucket when the service responds with `429 Too Many Requests`. Cloud Storage allows a project about one bucket create or delete every 2 seconds
 * Fixed the file path shown in verbose S3 log messages
+* Fixed two clients getting the Amazon S3 feed lock at the same time. Sleet creates `.feedlock` with a conditional write, so only one client gets it [Issue](https://github.com/emgarten/Sleet/issues/252)
+  * If the service rejects conditional writes, Sleet writes the lock without one and logs a message. With `provider` set to `gcs`, Sleet doesn't use conditional writes, because Cloud Storage ignores them
+  * Sleet 7.x clients don't use conditional writes, so a 7.x client and an 8.0 client that start at the same time can still both get the lock
+* Local and Amazon S3 feed locks now have a lock id, and a command only removes the lock it created. If the lock was removed or replaced while a command held it, Sleet warns and suggests running `sleet validate`
+* Added `sleet unlock` to show and remove a stuck feed lock on local and Amazon S3 feeds. See [feed locking](doc/locking.md#remove-a-stuck-lock)
+  * `--lock-id` only removes the lock if it has that id
+  * `--older-than <minutes>` only removes the lock if it's older, for example to clean up after canceled CI jobs
+  * While it waits for a lock, Sleet shows how long ago the lock was taken, and the `sleet unlock` command that removes it
+* Fixed Sleet showing the "Waiting to obtain feed lock" message on every attempt after it waited 5 minutes. It now shows the message every 5 minutes
 * Creating an Azure container on a storage account that doesn't allow anonymous access now fails with an error that explains how to fix it, instead of `PublicAccessNotPermitted` [Issue](https://github.com/emgarten/Sleet/issues/264)
 * Renamed `createconfig` to `create-config` so all commands use dashes
   * `createconfig` still works but is no longer shown in help

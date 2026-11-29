@@ -63,6 +63,11 @@ namespace Sleet
         /// </summary>
         public string? HelpUrl { get; init; }
 
+        /// <summary>
+        /// Create the feed lock with If-None-Match and remove it with If-Match, so that only one client can hold it.
+        /// </summary>
+        public bool ConditionalWrites { get; init; } = true;
+
         public static readonly S3Provider Aws = new()
         {
             Name = "aws",
@@ -124,7 +129,11 @@ namespace Sleet
 
             // Public read access is an IAM policy, which the XML API cannot set
             ExternalPublicAccess = true,
-            HelpUrl = "https://cloud.google.com/storage/docs/access-control/making-data-public"
+            HelpUrl = "https://cloud.google.com/storage/docs/access-control/making-data-public",
+
+            // Writes only support the x-goog-if-generation-match precondition, not If-None-Match
+            // https://cloud.google.com/storage/docs/xml-api/reference-headers#xgoogifgenerationmatch
+            ConditionalWrites = false
         };
 
         private static readonly S3Provider[] All = [Aws, CloudflareR2, SelfHosted, GoogleCloudStorage];

@@ -182,14 +182,24 @@ This is a warning, and `push` continues with the other packages. Sleet 8.0 remov
 ## Waiting to obtain a feed lock
 
 ```text
-Waiting to obtain feed lock. Feed is locked by: Push of My.Package 1.0.0 since: 2025-01-15T18:04:12.3456789Z
+Waiting to obtain feed lock. Feed is locked by: Push of My.Package 1.0.0 since: 2025-01-15T18:04:12.3456789Z (2h 5m ago). Run 'sleet unlock --lock-id 0f8fad5b-d9cb-469f-a165-70867728950e' or delete my-bucket-feed/.feedlock to forcibly unlock the feed.
 ```
 
 Another command is working on the feed, and Sleet waits until it's done. If no other command is running, a command that stopped before it finished left the lock behind. This happens on local and Amazon S3 feeds. Azure locks expire by themselves within a minute.
 
 On Amazon S3, a lock also stays behind when the credentials don't allow `s3:DeleteObject`. The command that left it prints `Unable to clean up lock`.
 
-See [remove a stuck lock](locking.md#remove-a-stuck-lock). To stop waiting after a set time, see [wait time](locking.md#wait-time).
+If no other command is running, remove the lock with the `sleet unlock` command from the message. See [remove a stuck lock](locking.md#remove-a-stuck-lock). To stop waiting after a set time, see [wait time](locking.md#wait-time).
+
+## Feed lock was removed
+
+```text
+The feed lock my-bucket-feed/.feedlock was removed while this client held it. Another client may have changed the feed at the same time, run 'sleet validate' to check the feed.
+```
+
+Something removed the feed lock while the command was running, for example `sleet unlock` or a script that deleted the lock file. If the message says the lock `was replaced by another client`, another command also took the lock before this one ended, and Sleet left that lock in place.
+
+Two commands may have changed the feed at once. Run [validate](commands.md#validate), and if it reports problems, run [recreate](commands.md#recreate). Only remove a lock when no command is running. With `sleet unlock --older-than`, use a value longer than any Sleet command takes on the feed.
 
 ## Recreate fails
 

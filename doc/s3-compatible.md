@@ -115,4 +115,6 @@ Sleet doesn't change the settings of a bucket that already exists. Some provider
 
 ## Feed locks
 
-Sleet writes the S3 lock file as `.feedlock` at the bucket root. The lock is shared by all feeds in the same bucket, including feeds separated with `feedSubPath`. See [Amazon S3 locks](locking.md#amazon-s3-locks).
+Sleet writes the S3 lock file as `.feedlock` at the bucket root. The lock is shared by all feeds in the same bucket, including feeds separated with `feedSubPath`.
+
+Sleet creates the lock with a conditional write, `If-None-Match: *`, so that only one client gets it. Amazon S3, Cloudflare R2, and RustFS support conditional writes. With `provider` set to `gcs`, Sleet doesn't use them, because the Cloud Storage XML API ignores them. If another service rejects them, Sleet writes the lock without a condition and logs `my-bucket-feed does not support conditional writes`. Without conditional writes, two clients that start at the same moment can both get the lock, so run one publish job at a time. See [Amazon S3 locks](locking.md#amazon-s3-locks).

@@ -210,6 +210,55 @@ namespace Sleet.Tests
         }
 
         [Fact]
+        public async Task MainCore_Unlock_RemovesMatchingFeedLock()
+        {
+            using (var root = new TestFolder())
+            {
+                var feed = Path.Combine(root.Root, "feed");
+                var config = Path.Combine(root.Root, "sleet.json");
+                var lockPath = Path.Combine(feed, ".lock");
+                Directory.CreateDirectory(feed);
+                WriteLocalConfig(config, ("local", feed));
+                var log = new TestLogger();
+
+                (await RunAsync(log, "unlock", "--config", config)).Should().Be(0);
+                log.GetMessages().Should().Contain("The feed is not locked.");
+
+                File.WriteAllText(lockPath, new JObject(
+                    new JProperty("date", "2000-01-01T00:00:00.0000000Z"),
+                    new JProperty("message", "push from a stopped build"),
+                    new JProperty("lockId", "lock-1")).ToString());
+
+                var exitCode = await RunAsync(log, "unlock", "--config", config, "--lock-id", "lock-1", "--older-than", "60");
+
+                exitCode.Should().Be(0);
+                File.Exists(lockPath).Should().BeFalse();
+                log.GetMessages().Should().Contain("Message: push from a stopped build");
+                log.GetMessages().Should().Contain("Removed the feed lock.");
+            }
+        }
+
+        [Theory]
+        [InlineData("not-a-number", "[System.FormatException]")]
+        [InlineData("-1", "--older-than must be 0 or greater.")]
+        public async Task MainCore_UnlockInvalidOlderThan_ReturnsOneAndLogsError(string olderThan, string error)
+        {
+            using (var root = new TestFolder())
+            {
+                var feed = Path.Combine(root.Root, "feed");
+                var config = Path.Combine(root.Root, "sleet.json");
+                Directory.CreateDirectory(feed);
+                WriteLocalConfig(config, ("local", feed));
+                var log = new TestLogger();
+
+                var exitCode = await RunAsync(log, "unlock", "--config", config, "--older-than", olderThan);
+
+                exitCode.Should().Be(1);
+                log.GetMessages().Should().Contain(error);
+            }
+        }
+
+        [Fact]
         public async Task MainCore_ConfigPathThatDoesNotExist_ReturnsOneAndLogsError()
         {
             using (var root = new TestFolder())

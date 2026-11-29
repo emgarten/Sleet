@@ -62,9 +62,9 @@ namespace SleetLib.Tests
             return new Uri("https://test-bucket.s3.amazonaws.com/");
         }
 
-        internal static AmazonS3Exception S3Exception(System.Net.HttpStatusCode statusCode, string message = "failed")
+        internal static AmazonS3Exception S3Exception(System.Net.HttpStatusCode statusCode, string message = "failed", string errorCode = null)
         {
-            return new AmazonS3Exception(message) { StatusCode = statusCode };
+            return new AmazonS3Exception(message) { StatusCode = statusCode, ErrorCode = errorCode };
         }
     }
 }

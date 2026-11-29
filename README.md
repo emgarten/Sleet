@@ -129,6 +129,7 @@ For other storage backends see the [documentation](#documentation).
 | `download` | Download all packages from a feed to a local folder |
 | `destroy` | Delete all files from a feed |
 | `recreate` | Rebuild a feed from its packages |
+| `unlock` | Show and remove a stuck feed lock |
 | `feed-settings` | Read or modify feed settings |
 | `retention prune` | Apply package retention rules |
 | `retention settings` | Configure package retention limits |

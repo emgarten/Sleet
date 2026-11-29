@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon.S3;
@@ -19,6 +21,8 @@ namespace SleetLib.Tests
 {
     public class AmazonS3FileSystemTests
     {
+        private const string LockETag = "\"lock-etag\"";
+
         [Theory]
         [InlineData(null, "a.json", "a.json")]
         [InlineData("/feed/sub/", "a.json", "feed/sub/a.json")]
@@ -219,11 +223,7 @@ namespace SleetLib.Tests
                     .Callback<PutBucketPolicyRequest, CancellationToken>((r, _) => policy = r.Policy)
                     .ReturnsAsync(new PutBucketPolicyResponse());
                 client.Setup(c => c.PutBucketAclAsync(It.IsAny<PutBucketAclRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketAclResponse());
-                client.SetupSequence(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
-                    .ReturnsAsync(new ListObjectsV2Response())
-                    .ReturnsAsync(new ListObjectsV2Response())
-                    .ReturnsAsync(new ListObjectsV2Response { S3Objects = new List<S3Object> { new S3Object { Key = AmazonS3FileSystemLock.LockFile } } });
-                client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
+                SetupLockFile(client);
                 var fileSystem = new AmazonS3FileSystem(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.AES256, acl: S3CannedACL.PublicRead, disablePayloadSigning: true);
 
                 await fileSystem.CreateBucket(new TestLogger(), TestContext.Current.CancellationToken);
@@ -242,8 +242,47 @@ namespace SleetLib.Tests
                         "Allow * s3:GetObject arn:aws:s3:::test-bucket/*",
                         "Allow * s3:ListBucket arn:aws:s3:::test-bucket");
                 client.Verify(c => c.PutObjectAsync(It.Is<PutObjectRequest>(r => r.Key == AmazonS3FileSystemLock.LockFile && r.ServerSideEncryptionMethod == ServerSideEncryptionMethod.AES256 && r.DisablePayloadSigning == true), It.IsAny<CancellationToken>()), Times.Once());
-                client.Verify(c => c.DeleteObjectAsync(AmazonS3TestUtility.BucketName, AmazonS3FileSystemLock.LockFile, It.IsAny<CancellationToken>()), Times.Once());
+                client.Verify(c => c.DeleteObjectAsync(It.Is<DeleteObjectRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && r.Key == AmazonS3FileSystemLock.LockFile && r.IfMatch == LockETag), It.IsAny<CancellationToken>()), Times.Once());
             }
+        }
+
+        // GCS needs x-goog-if-generation-match instead of If-None-Match to create an object only if it does not exist
+        [Theory]
+        [InlineData("aws", true)]
+        [InlineData("r2", true)]
+        [InlineData("self-hosted", true)]
+        [InlineData("gcs", false)]
+        public async Task AmazonS3FileSystem_CreateLock_UsesConditionalWritesWhenTheProviderSupportsThem(string provider, bool conditionalWrites)
+        {
+            var fileSystem = await FileSystemFactoryTests.CreateS3FileSystemAsync(source =>
+            {
+                source["provider"] = provider;
+
+                if (provider == "aws")
+                {
+                    source["region"] = "us-west-2";
+                }
+                else
+                {
+                    source["serviceURL"] = "https://s3.example.com";
+                    source["baseURI"] = "https://nuget.example.com/";
+                }
+            });
+            var client = AmazonS3TestUtility.CreateClient();
+            SetupLockFile(client);
+            SetClient(fileSystem, client.Object);
+            var log = new TestLogger();
+            var ifNoneMatch = conditionalWrites ? "*" : null;
+            var ifMatch = conditionalWrites ? LockETag : null;
+
+            using (var feedLock = fileSystem.CreateLock(log))
+            {
+                (await feedLock.GetLock(TimeSpan.Zero, "holder", TestContext.Current.CancellationToken)).Should().BeTrue();
+            }
+
+            client.Verify(c => c.PutObjectAsync(It.Is<PutObjectRequest>(r => r.Key == AmazonS3FileSystemLock.LockFile && r.IfNoneMatch == ifNoneMatch), It.IsAny<CancellationToken>()), Times.Once());
+            client.Verify(c => c.DeleteObjectAsync(It.Is<DeleteObjectRequest>(r => r.Key == AmazonS3FileSystemLock.LockFile && r.IfMatch == ifMatch), It.IsAny<CancellationToken>()), Times.Once());
+            log.GetMessages(LogLevel.Warning).Should().BeEmpty();
         }
 
         [Fact]
@@ -643,6 +682,19 @@ namespace SleetLib.Tests
             client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
             client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutObjectResponse());
             return client;
+        }
+
+        // Stores the lock file written by the client so that the lock can be read and released
+        private static void SetupLockFile(Mock<IAmazonS3> client)
+        {
+            var content = (string)null;
+            client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ListObjectsV2Response());
+            client.Setup(c => c.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>()))
+                .Callback<PutObjectRequest, CancellationToken>((r, _) => content = r.ContentBody)
+                .ReturnsAsync(new PutObjectResponse());
+            client.Setup(c => c.GetObjectAsync(AmazonS3TestUtility.BucketName, AmazonS3FileSystemLock.LockFile, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(() => new GetObjectResponse { ETag = LockETag, ResponseStream = new MemoryStream(Encoding.UTF8.GetBytes(content)) });
+            client.Setup(c => c.DeleteObjectAsync(It.IsAny<DeleteObjectRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new DeleteObjectResponse());
         }
 
         // The provider is internal and only set from sleet.json, replace the client created by the factory

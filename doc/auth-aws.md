@@ -173,4 +173,4 @@ Run `aws sso login --profile <name>` again. Sleet does not refresh SSO tokens in
 
 ### Waiting to obtain feed lock
 
-Sleet writes `.feedlock` at the bucket root and deletes it when the command ends. If the credentials lack `s3:DeleteObject`, Sleet warns `Unable to clean up lock` and the lock stays, so later commands wait forever. The same happens when a command is stopped before it finishes. See [Amazon S3 locks](locking.md#amazon-s3-locks) and [waiting to obtain a feed lock](troubleshooting.md#waiting-to-obtain-a-feed-lock).
+Sleet writes `.feedlock` at the bucket root and deletes it when the command ends. If the credentials lack `s3:DeleteObject`, Sleet warns `Unable to clean up lock` and the lock stays, so later commands wait forever. The same happens when a command is stopped before it finishes. Remove the lock with [unlock](commands.md#unlock), using credentials that allow `s3:DeleteObject`. See [Amazon S3 locks](locking.md#amazon-s3-locks) and [waiting to obtain a feed lock](troubleshooting.md#waiting-to-obtain-a-feed-lock).
