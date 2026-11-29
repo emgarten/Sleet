@@ -250,6 +250,33 @@ sleet recreate --source feed --nupkg-path ./backup
 sleet recreate --source feed --set galleryenabled:false --set catalogenabled:true
 ```
 
+## unlock
+
+Shows the [feed lock](locking.md) and removes it. Use it when a command stopped before it removed the lock, for example because the CI job was canceled, and the other commands now wait for the lock. Only remove the lock when no Sleet command is running against the feed.
+
+```text
+sleet unlock [--lock-id <id>] [--older-than <minutes>] [options]
+```
+
+| Option | Description |
+| --- | --- |
+| `--lock-id` | Only remove the lock if it has this id. Sleet shows the id when it waits for the lock. Locks taken by Sleet 7.x and earlier don't have an id. |
+| `--older-than` | Only remove the lock if it was taken more than this many minutes ago. |
+
+The [common options](#common-options) are also supported. With both options, `unlock` only removes the lock if it matches both. `unlock` doesn't take the feed lock itself, and it returns `0` whether or not it removed the lock.
+
+Azure feeds don't have a lock to remove, because their lock expires a minute after the client that holds it stops. On Azure, `unlock` only prints a message.
+
+```bash
+# Remove the lock that a waiting command reported
+sleet unlock --lock-id 0f8fad5b-d9cb-469f-a165-70867728950e
+
+# Remove the lock if it was taken more than 2 hours ago
+sleet unlock --older-than 120
+```
+
+See [remove a stuck lock](locking.md#remove-a-stuck-lock).
+
 ## feed-settings
 
 Reads or changes the settings stored in the feed's `sleet.settings.json` file. These settings apply to everyone who pushes to the feed. See [feed settings](feed-settings.md) for the list of keys.

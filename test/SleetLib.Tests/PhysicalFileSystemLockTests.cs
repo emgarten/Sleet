@@ -31,7 +31,7 @@ namespace SleetLib.Tests
                     var messages = waiterLog.GetMessages();
                     messages.Should().Contain("Feed is locked by: holder message since: ");
                     messages.Should().NotContain("waiter message");
-                    messages.Should().Contain($"Delete {PhysicalFileSystemLock.LockFile} to forcibly unlock the feed.");
+                    messages.Should().Contain($"Run 'sleet unlock --lock-id {holder.LockId}' or delete {PhysicalFileSystemLock.LockFile} to forcibly unlock the feed.");
                     messages.Should().Contain("Unable to obtain a lock on the feed.");
                     waiter.IsLocked.Should().BeFalse();
                 }
@@ -104,6 +104,7 @@ namespace SleetLib.Tests
                 var json = JObject.Parse(File.ReadAllText(lockPath));
                 json["message"].ToString().Should().Be("lock message");
                 json["pid"].ToObject<int>().Should().Be(Environment.ProcessId);
+                json["lockId"].ToString().Should().Be(feedLock.LockId);
 
                 feedLock.Dispose();
 
@@ -113,7 +114,7 @@ namespace SleetLib.Tests
         }
 
         [Fact]
-        public async Task PhysicalFileSystemLock_ReleaseAfterLockFileWasRemovedReleasesLock()
+        public async Task PhysicalFileSystemLock_ReleaseAfterLockFileWasRemovedWarnsAndReleasesLock()
         {
             using (var target = new TestFolder())
             {
@@ -130,7 +131,33 @@ namespace SleetLib.Tests
 
                 feedLock.IsLocked.Should().BeFalse();
                 File.Exists(lockPath).Should().BeFalse();
-                log.GetMessages(LogLevel.Warning).Should().BeEmpty();
+                log.GetMessages(LogLevel.Warning).Should().Contain($"The feed lock {lockPath} was removed while this client held it. Another client may have changed the feed at the same time, run 'sleet validate' to check the feed.");
+            }
+        }
+
+        [Fact]
+        public async Task PhysicalFileSystemLock_ReleaseAfterLockFileWasReplacedKeepsNewLock()
+        {
+            using (var target = new TestFolder())
+            {
+                var log = new TestLogger();
+                var lockPath = Path.Combine(target.Root, PhysicalFileSystemLock.LockFile);
+                var feedLock = new PhysicalFileSystemLock(lockPath, log);
+
+                (await feedLock.GetLock(TimeSpan.FromSeconds(1), "lock message", TestContext.Current.CancellationToken)).Should().BeTrue();
+
+                // Simulate the feed being forcibly unlocked and then locked by another client.
+                var otherLock = new JObject(
+                    new JProperty("date", "2026-01-02T03:04:05Z"),
+                    new JProperty("message", "other holder"),
+                    new JProperty("lockId", "other-lock-id")).ToString();
+                File.WriteAllText(lockPath, otherLock);
+
+                feedLock.Release();
+
+                feedLock.IsLocked.Should().BeFalse();
+                File.ReadAllText(lockPath).Should().Be(otherLock);
+                log.GetMessages(LogLevel.Warning).Should().Contain($"The feed lock {lockPath} was replaced by another client while this client held it, the new lock was not removed. Another client may have changed the feed at the same time, run 'sleet validate' to check the feed.");
             }
         }
 

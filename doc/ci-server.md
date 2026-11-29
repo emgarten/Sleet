@@ -48,6 +48,13 @@ You can limit lock waiting with `config.feedLockTimeoutMinutes` in `sleet.json`:
 
 This setting is not available through `SLEET_FEED_*` environment variables.
 
+On local and Amazon S3 feeds, a job that is canceled while it holds the lock leaves the lock behind, and later jobs wait for it. To clean it up, run [unlock](commands.md#unlock) with `--older-than` before the push. Use a value longer than any Sleet command takes on the feed, so that it never removes the lock of a job that is still running:
+
+```bash
+sleet unlock --older-than 120
+sleet push ./artifacts/packages --skip-existing
+```
+
 ## GitHub Actions to Azure with OIDC
 
 This is the preferred Azure pattern. `azure/login@v3` signs in with GitHub OIDC. Sleet uses `DefaultAzureCredential` because the feed has `path` and no connection string.

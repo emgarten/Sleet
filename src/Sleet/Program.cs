@@ -46,6 +46,7 @@ namespace Sleet
             RecreateAppCommand.Register(app, log);
             FeedSettingsAppCommand.Register(app, log);
             RetentionAppCommand.Register(app, log);
+            UnlockAppCommand.Register(app, log);
 
             app.OnExecute(() =>
             {

@@ -29,14 +29,12 @@ namespace Sleet
 
             try
             {
-                if (File.Exists(LockPath))
+                // Read the file directly since the lock holder may remove it at any time.
+                var existing = ReadLockText();
+
+                if (existing is not null)
                 {
-                    // Read message from existing lock file.
-                    // Open the file directly since the lock holder may remove it at any time.
-                    using (var stream = File.OpenRead(LockPath))
-                    {
-                        json = await JsonUtility.LoadJsonAsync(stream);
-                    }
+                    json = FeedLockInfo.ParseJson(existing);
                 }
                 else
                 {
@@ -47,14 +45,15 @@ namespace Sleet
                         Directory.CreateDirectory(lockDir);
                     }
 
-                    json = GetMessageJson(lockMessage);
-                    json.Add(new JProperty("pid", Environment.ProcessId));
+                    var newLock = GetLockJson(lockMessage);
+                    newLock.Add(new JProperty("pid", Environment.ProcessId));
 
                     using (var stream = new FileStream(LockPath, FileMode.CreateNew))
                     {
-                        await JsonUtility.WriteJsonAsync(json, stream);
+                        await JsonUtility.WriteJsonAsync(newLock, stream);
                     }
 
+                    json = newLock;
                     result = true;
                 }
             }
@@ -67,7 +66,61 @@ namespace Sleet
             return Tuple.Create(result, json);
         }
 
-        protected override string ManualUnlockInstructions => $"Delete {LockFile} to forcibly unlock the feed.";
+        protected override string GetManualUnlockInstructions(string? lockId)
+        {
+            return $"Run '{GetUnlockCommand(lockId)}' or delete {LockFile} to forcibly unlock the feed.";
+        }
+
+        public override bool CanRemoveLock => true;
+
+        public override Task<FeedLockInfo?> GetLockInfoAsync(CancellationToken token)
+        {
+            FeedLockInfo? lockInfo = null;
+            var text = ReadLockText();
+
+            if (text is not null)
+            {
+                var file = new FileInfo(LockPath);
+                DateTimeOffset? lastWrite = file.Exists ? new DateTimeOffset(file.LastWriteTimeUtc) : null;
+                lockInfo = new FeedLockInfo(FeedLockInfo.ParseJson(text), LockPath, text, lastWrite);
+            }
+
+            return Task.FromResult(lockInfo);
+        }
+
+        public override async Task<bool> RemoveLockAsync(FeedLockInfo lockInfo, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(lockInfo);
+
+            var timer = Stopwatch.StartNew();
+            var max = TimeSpan.FromMinutes(1);
+
+            while (true)
+            {
+                try
+                {
+                    var text = ReadLockText();
+
+                    if (text is null)
+                    {
+                        return true;
+                    }
+
+                    if (!StringComparer.Ordinal.Equals(text, lockInfo.Version))
+                    {
+                        return false;
+                    }
+
+                    File.Delete(LockPath);
+                    return true;
+                }
+                catch (IOException) when (timer.Elapsed < max)
+                {
+                    // The file may be open by a client reading the lock, retry.
+                    await Task.Delay(100, token);
+                }
+            }
+        }
 
         public override void Release()
         {
@@ -82,9 +135,23 @@ namespace Sleet
                 {
                     try
                     {
-                        // File.Delete is a no-op if the lock file was already removed, for example to forcibly
-                        // unlock the feed. Other failures, such as unavailable storage, throw and are retried.
-                        File.Delete(LockPath);
+                        var text = ReadLockText();
+
+                        if (text is null)
+                        {
+                            // The lock file was removed, for example to forcibly unlock the feed.
+                            LogLockLost(LockPath, replaced: false);
+                        }
+                        else if (!IsOwnLock(FeedLockInfo.ParseJson(text)))
+                        {
+                            LogLockLost(LockPath, replaced: true);
+                        }
+                        else
+                        {
+                            // Other failures, such as unavailable storage or the file being open, throw and are retried.
+                            File.Delete(LockPath);
+                        }
+
                         success = true;
                         IsLocked = false;
                     }
@@ -99,6 +166,21 @@ namespace Sleet
                 {
                     Log.LogWarning(message);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Returns null if the lock file does not exist.
+        /// </summary>
+        private string? ReadLockText()
+        {
+            try
+            {
+                return File.ReadAllText(LockPath);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return null;
             }
         }
     }

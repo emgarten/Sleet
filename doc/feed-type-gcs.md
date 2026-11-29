@@ -97,6 +97,8 @@ The first push initializes the feed with the default settings. To turn on the ca
 
 If the bucket doesn't exist, Sleet creates it in the `US` multi-region, which needs permission to create buckets. Sleet can't make the bucket public, so [create the bucket](#create-a-public-bucket) yourself to choose its location and make it public.
 
+The Cloud Storage XML API doesn't support the conditional write that Sleet uses for the [feed lock](locking.md#amazon-s3-locks) on other services, so two clients that push at the same moment could both get the lock. Run one publish job at a time.
+
 ## Caching
 
 Cloud Storage [caches public files](https://cloud.google.com/storage/docs/caching) based on their `Cache-Control` header, and you can't purge this cache. Sleet sets `Cache-Control: no-store` on feed files by default, so Cloud Storage doesn't cache them. To cache packages, set `immutableCacheControl`, for example to `public, max-age=31536000, immutable`. Feed JSON files change with every push, so keep `mutableCacheControl` as `no-store` or use a short `max-age`. See [CDN and caching](cdn-caching.md).

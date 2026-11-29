@@ -101,4 +101,4 @@ If you only need a folder or file share of packages, NuGet's built-in [local fee
 
 Local feeds use a `.lock` file in the feed root. Sleet creates it before changing the feed and removes it when the command completes.
 
-If a process stops while holding the lock, see [Feed locking](locking.md).
+If a process stops while holding the lock, remove it with [unlock](commands.md#unlock). See [Feed locking](locking.md#remove-a-stuck-lock).
