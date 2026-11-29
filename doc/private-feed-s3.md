@@ -46,7 +46,7 @@ aws s3api delete-bucket-policy \
 
 If the Sleet source sets `acl` to a public ACL such as `public-read`, remove it. S3 now rejects uploads that set one. The bucket and the files that Sleet uploaded keep the public ACL. Block Public Access only ignores it, so leave Block Public Access on.
 
-NuGet clients that use the S3 URL stop working. If the feed already has packages, run `sleet recreate` instead of `sleet init` when you [create the Sleet feed](#create-the-sleet-feed), so that the feed uses the CloudFront URL. `recreate` deletes every file under the feed root, which is the whole bucket unless the source sets `feedSubPath`, and then pushes back only the packages. Copy any other files somewhere else first. See [change baseURI or path in place](backup-migration.md#change-baseuri-or-path-in-place).
+NuGet clients that use the S3 URL stop working. If the feed already has packages, run `sleet recreate` instead of `sleet init` when you [create the Sleet feed](#create-the-sleet-feed), so that the feed uses the CloudFront URL. `recreate` deletes every file under the feed root, which is the whole bucket unless the source sets `feedSubPath`, and then pushes back only the packages. It keeps [other feeds in sub folders](commands.md#destroy), but copy any other files somewhere else first. See [change baseURI or path in place](backup-migration.md#change-baseuri-or-path-in-place).
 
 ## Create a CloudFront distribution
 
