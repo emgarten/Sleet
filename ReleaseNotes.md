@@ -73,7 +73,8 @@
   * `--older-than <minutes>` only removes the lock if it's older, for example to clean up after canceled CI jobs
   * While it waits for a lock, Sleet shows how long ago the lock was taken, and the `sleet unlock` command that removes it
 * Fixed Sleet showing the "Waiting to obtain feed lock" message on every attempt after it waited 5 minutes. It now shows the message every 5 minutes
-* Creating an Azure container on a storage account that doesn't allow anonymous access now fails with an error that explains how to fix it, instead of `PublicAccessNotPermitted` [Issue](https://github.com/emgarten/Sleet/issues/264)* Renamed `createconfig` to `create-config` so all commands use dashes
+* Creating an Azure container on a storage account that doesn't allow anonymous access now fails with an error that explains how to fix it, instead of `PublicAccessNotPermitted` [Issue](https://github.com/emgarten/Sleet/issues/264)
+* Renamed `createconfig` to `create-config` so all commands use dashes
   * `createconfig` still works but is no longer shown in help
 * `sleet create-config --azure` creates a template that signs in with Microsoft Entra ID, with a `path` instead of a placeholder `connectionString` [Issue](https://github.com/emgarten/Sleet/issues/266)
 * `sleet create-config` no longer writes the unused `username` and `useremail` properties, and Sleet no longer reads them [Issue](https://github.com/emgarten/Sleet/issues/261)
