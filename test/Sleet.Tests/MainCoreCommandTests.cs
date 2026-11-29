@@ -340,6 +340,26 @@ namespace Sleet.Tests
             }
         }
 
+        [Fact]
+        public async Task MainCore_FeedSettingsWithUnknownSetKey_ReturnsOneAndLogsError()
+        {
+            using (var root = new TestFolder())
+            {
+                // Arrange
+                // The feed does not exist, so this error is only seen if the key is checked before the feed is read
+                var config = Path.Combine(root.Root, "sleet.json");
+                WriteLocalConfig(config, ("local", Path.Combine(root.Root, "feed")));
+                var log = new TestLogger();
+
+                // Act
+                var exitCode = await RunAsync(log, "feed-settings", "--config", config, "--set", "catalogenabeld:true");
+
+                // Assert
+                exitCode.Should().Be(1);
+                log.GetMessages().Should().Contain("Unknown feed setting 'catalogenabeld'.");
+            }
+        }
+
         private static Task<int> RunAsync(TestLogger log, params string[] args)
         {
             return Program.MainCore(args, log);

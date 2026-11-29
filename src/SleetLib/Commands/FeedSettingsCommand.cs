@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NuGet.Common;
@@ -26,8 +27,11 @@ namespace Sleet
             ILogger log,
             CancellationToken token)
         {
+            // Copy the --set values, since they are read twice: checked here and applied below
+            var setInputs = setSettings.ToList();
+
             // Check the settings before the feed is read or changed
-            FeedSettingsUtility.ParseAndValidateSettingValues(setSettings);
+            FeedSettingsUtility.ParseAndValidateSettingValues(setInputs);
 
             log.LogInformation($"Reading feed {source.BaseURI.AbsoluteUri}");
 
@@ -50,7 +54,7 @@ namespace Sleet
                     Token = token
                 };
 
-                return await ApplySettingsAsync(context, unsetAll, getAll, getSettings, unsetSettings, setSettings);
+                return await ApplySettingsAsync(context, unsetAll, getAll, getSettings, unsetSettings, setInputs);
             }
         }
 
