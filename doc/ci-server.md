@@ -15,7 +15,7 @@ Sleet accepts files and directories. Directory inputs are searched recursively f
 
 Use these defaults in CI:
 
-- Pin Sleet to the current major version, such as `dotnet tool install -g sleet --version "7.*"`.
+- Pin the major version of Sleet you use with `--version "<major>.*"`. The examples on this page install the latest version. See [Pin a version in CI](install.md#pin-a-version-in-ci).
 - For exact pinning, commit a local tool manifest and run `dotnet tool restore`, then `dotnet sleet ...`. See [Install Sleet](install.md).
 - Use `--skip-existing` so reruns do not fail after a package was already published.
 - Keep secrets in the CI secret store.
@@ -35,18 +35,25 @@ concurrency:
   cancel-in-progress: false
 ```
 
-You can limit lock waiting with `config.feedLockTimeoutMinutes` in `sleet.json`:
+You can limit lock waiting with `config.feedLockTimeoutMinutes`. Environment variables can't set it, so put the feed and the setting in a `sleet.json` file, and run Sleet without `--config none` so that it reads the file:
 
 ```json
 {
   "config": {
     "feedLockTimeoutMinutes": 30
   },
-  "sources": []
+  "sources": [
+    {
+      "name": "feed",
+      "type": "azure",
+      "container": "feed",
+      "path": "https://myaccount.blob.core.windows.net/feed/"
+    }
+  ]
 }
 ```
 
-This setting is not available through `SLEET_FEED_*` environment variables.
+This feed signs in with Microsoft Entra ID, so the file holds no secret. If your feed needs one, such as a connection string, put a [token](client-settings.md#tokens) in the file and set the secret in a CI variable.
 
 On local and Amazon S3 feeds, a job that is canceled while it holds the lock leaves the lock behind, and later jobs wait for it. To clean it up, run [unlock](commands.md#unlock) with `--older-than` before the push. Use a value longer than any Sleet command takes on the feed, so that it never removes the lock of a job that is still running:
 
@@ -103,7 +110,7 @@ jobs:
           SLEET_FEED_CONTAINER: feed
           SLEET_FEED_PATH: https://myaccount.blob.core.windows.net/feed/
         run: |
-          dotnet tool install -g sleet --version "7.*"
+          dotnet tool install -g sleet
           sleet push ./artifacts/packages --skip-existing --config none
 ```
 
@@ -146,7 +153,7 @@ jobs:
           SLEET_FEED_CONTAINER: feed
           SLEET_FEED_CONNECTIONSTRING: ${{ secrets.SLEET_AZURE_CONNECTION_STRING }}
         run: |
-          dotnet tool install -g sleet --version "7.*"
+          dotnet tool install -g sleet
           sleet push ./artifacts/packages --skip-existing --config none
 ```
 
@@ -196,7 +203,7 @@ jobs:
           SLEET_FEED_REGION: us-west-2
           SLEET_FEED_PATH: https://my-bucket-feed.s3.us-west-2.amazonaws.com/
         run: |
-          dotnet tool install -g sleet --version "7.*"
+          dotnet tool install -g sleet
           sleet push ./artifacts/packages --skip-existing --config none
 ```
 
@@ -231,7 +238,7 @@ steps:
       scriptType: bash
       scriptLocation: inlineScript
       inlineScript: |
-        dotnet tool install -g sleet --version "7.*"
+        dotnet tool install -g sleet
         export PATH="$PATH:$HOME/.dotnet/tools"
         export SLEET_FEED_TYPE=azure
         export SLEET_FEED_CONTAINER=feed
@@ -255,7 +262,7 @@ publish-packages:
     SLEET_FEED_PATH: https://myaccount.blob.core.windows.net/feed/
   script:
     - dotnet pack --configuration Release --output ./artifacts/packages
-    - dotnet tool install -g sleet --version "7.*"
+    - dotnet tool install -g sleet
     - export PATH="$PATH:$HOME/.dotnet/tools"
     - sleet push ./artifacts/packages --skip-existing --config none
 ```

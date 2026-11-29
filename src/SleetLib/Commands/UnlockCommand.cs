@@ -28,7 +28,12 @@ namespace Sleet
             ArgumentNullException.ThrowIfNull(log);
 
             SourceUtility.ValidateFileSystem(source);
-            await SourceUtility.EnsureBucketOrThrow(source, autoCreateBucket: false, log, token);
+
+            if (!await source.HasBucket(log, token))
+            {
+                log.LogMinimal("The feed does not exist, so it is not locked.");
+                return true;
+            }
 
             using (var feedLock = source.CreateLock(log))
             {

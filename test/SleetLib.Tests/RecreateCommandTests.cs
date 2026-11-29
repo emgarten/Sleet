@@ -79,7 +79,9 @@ namespace SleetLib.Tests
                                     .Where(e => e.EndsWith(".nupkg"))
                                     .OrderBy(e => e, StringComparer.OrdinalIgnoreCase);
 
-                Directory.Exists(outputFolder).Should().BeFalse();
+                // The folder existed before recreate, only the downloaded nupkgs are removed.
+                Directory.Exists(outputFolder).Should().BeTrue();
+                Directory.EnumerateFileSystemEntries(outputFolder).Should().BeEmpty();
 
                 finalPackages.Should().BeEquivalentTo(new string[] { "a.1.0.0.nupkg", "b.2.0.0-beta.nupkg" });
             }
@@ -174,10 +176,6 @@ namespace SleetLib.Tests
                     file.Delete();
                 }
 
-                // Existing content in the nupkg folder must survive a blocked recreate
-                var existingFile = Path.Combine(outputFolder.Root, "backup.txt");
-                File.WriteAllText(existingFile, "backup");
-
                 // Recreate
                 var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
 
@@ -188,7 +186,9 @@ namespace SleetLib.Tests
                 errors.Should().Contain("The feed can't be recreated:");
                 errors.Should().Contain("1 packages in sleet.packageindex.json are missing their .nupkg files:");
                 errors.Should().Contain("/flatcontainer/a/1.0.0/a.1.0.0.nupkg");
-                File.Exists(existingFile).Should().BeTrue();
+
+                // A blocked recreate keeps the nupkg folder
+                Directory.Exists(outputFolder).Should().BeTrue();
 
                 // The feed is unchanged
                 File.Exists(Path.Combine(target.Root, "flatcontainer", "b", "2.0.0-beta", "b.2.0.0-beta.nupkg")).Should().BeTrue();
@@ -241,7 +241,8 @@ namespace SleetLib.Tests
                                     .Where(e => e.EndsWith(".nupkg"))
                                     .OrderBy(e => e, StringComparer.OrdinalIgnoreCase);
 
-                Directory.Exists(outputFolder).Should().BeFalse();
+                Directory.Exists(outputFolder).Should().BeTrue();
+                Directory.EnumerateFileSystemEntries(outputFolder).Should().BeEmpty();
 
                 log.GetMessages().Should().Contain("Feed recreation complete.");
             }
@@ -270,10 +271,6 @@ namespace SleetLib.Tests
 
                 File.Delete(Path.Combine(target.Root, "sleet.packageindex.json"));
 
-                // Existing content in the nupkg folder must survive a blocked recreate
-                var existingFile = Path.Combine(outputFolder.Root, "backup.txt");
-                File.WriteAllText(existingFile, "backup");
-
                 // Recreate
                 var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
                 var success = await RecreateCommand.RunAsync(settings, fileSystem2, outputFolder, false, log);
@@ -284,7 +281,9 @@ namespace SleetLib.Tests
                 errors.Should().Contain("sleet.packageindex.json is missing. Recreating the feed would delete the 2 .nupkg files in the feed without a backup:");
                 errors.Should().Contain("/flatcontainer/a/1.0.0/a.1.0.0.nupkg");
                 errors.Should().Contain("/flatcontainer/b/2.0.0-beta/b.2.0.0-beta.nupkg");
-                File.Exists(existingFile).Should().BeTrue();
+
+                // A blocked recreate keeps the nupkg folder
+                Directory.Exists(outputFolder).Should().BeTrue();
 
                 // The feed is unchanged
                 File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
@@ -893,10 +892,6 @@ namespace SleetLib.Tests
                 TestUtility.AddLegacySymbolsServer(target.Root);
                 TestUtility.AddLegacySymbolsPackage(target.Root, packagesFolder.Root, "a", "1.0.0");
 
-                // Existing content in the nupkg folder must survive a blocked recreate
-                var existingFile = Path.Combine(outputFolder.Root, "backup.txt");
-                File.WriteAllText(existingFile, "backup");
-
                 // Recreate
                 var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
                 var success = await RecreateCommand.RunAsync(settings, fileSystem2, outputFolder, false, log);
@@ -904,7 +899,9 @@ namespace SleetLib.Tests
                 success.Should().BeFalse();
                 log.GetMessages(NuGet.Common.LogLevel.Error).Should().Contain("The feed contains 1 symbols packages.");
                 log.GetMessages(NuGet.Common.LogLevel.Error).Should().NotContain("not in sleet.packageindex.json");
-                File.Exists(existingFile).Should().BeTrue();
+
+                // A blocked recreate keeps the nupkg folder
+                Directory.Exists(outputFolder).Should().BeTrue();
 
                 // The feed is unchanged
                 File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
@@ -1187,6 +1184,108 @@ namespace SleetLib.Tests
                 await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("*requires a newer version of Sleet. Upgrade your Sleet client to work with this feed.");
 
                 File.ReadAllText(indexJsonPath).Should().Be(indexJsonBefore);
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+            }
+        }
+
+        [Fact]
+        public async Task GivenANewNupkgFolderVerifyRecreateRemovesIt()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var root = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                var nupkgPath = Path.Combine(root.Root, "nupkgs");
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
+
+                // Act
+                var success = await RecreateCommand.RunAsync(settings, fileSystem2, nupkgPath, false, log);
+
+                // Assert
+                success.Should().BeTrue(log.GetMessages(NuGet.Common.LogLevel.Error));
+                Directory.Exists(nupkgPath).Should().BeFalse();
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+            }
+        }
+
+        [Theory]
+        [InlineData("feed")]
+        [InlineData("feed/backup")]
+        [InlineData(".")]
+        public async Task GivenANupkgPathInOrAroundTheFeedVerifyRecreateFailsAndKeepsTheFeed(string relativePath)
+        {
+            using (var root = new TestFolder())
+            using (var packagesFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var feedRoot = Path.Combine(root.Root, "feed");
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(feedRoot));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                var nupkgPath = Path.GetFullPath(Path.Combine(root.Root, relativePath));
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(feedRoot));
+
+                // Act
+                Func<Task> action = async () => await RecreateCommand.RunAsync(settings, fileSystem2, nupkgPath, false, log);
+
+                // Assert
+                await action.Should().ThrowAsync<ArgumentException>().WithMessage($"--nupkg-path can't be in the feed folder or contain it: {nupkgPath}");
+                File.Exists(Path.Combine(feedRoot, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+                Directory.Exists(Path.Combine(feedRoot, "backup")).Should().BeFalse();
+            }
+        }
+
+        [Fact]
+        public async Task GivenANupkgPathThatIsNotEmptyVerifyRecreateFailsAndKeepsTheFiles()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var outputFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                // Files that are not from the feed, such as build output
+                var otherNupkg = new TestNupkg("b", "1.0.0").Save(outputFolder.Root);
+                var otherFile = Path.Combine(outputFolder.Root, "notes.txt");
+                File.WriteAllText(otherFile, "notes");
+
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
+
+                // Act
+                Func<Task> action = async () => await RecreateCommand.RunAsync(settings, fileSystem2, outputFolder.Root, false, log);
+
+                // Assert
+                await action.Should().ThrowAsync<ArgumentException>().WithMessage($"--nupkg-path must be a new or empty folder, because recreate pushes every package in it to the new feed: {outputFolder.Root}");
+                File.Exists(otherNupkg.FullName).Should().BeTrue();
+                File.Exists(otherFile).Should().BeTrue();
+                Directory.Exists(Path.Combine(target.Root, "flatcontainer", "b")).Should().BeFalse();
                 File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
             }
         }

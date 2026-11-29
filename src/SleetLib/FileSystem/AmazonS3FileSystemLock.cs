@@ -166,6 +166,10 @@ namespace Sleet
                 DisablePayloadSigning = disablePayloadSigning
             };
 
+            // Clients read the lock to find its holder, so it must never come from a cache. Cloud Storage caches files
+            // in a public bucket for up to an hour when they don't say otherwise.
+            request.Headers.CacheControl = "no-store";
+
             if (serverSideEncryptionMethod != ServerSideEncryptionMethod.None)
             {
                 request.ServerSideEncryptionMethod = serverSideEncryptionMethod;
@@ -256,11 +260,19 @@ namespace Sleet
                 return false;
             }
 
-            await client.DeleteObjectAsync(new DeleteObjectRequest
+            try
             {
-                BucketName = bucketName,
-                Key = LockFile
-            }, token).ConfigureAwait(false);
+                await client.DeleteObjectAsync(new DeleteObjectRequest
+                {
+                    BucketName = bucketName,
+                    Key = LockFile
+                }, token).ConfigureAwait(false);
+            }
+            catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                // Removed since it was read. Cloud Storage returns 404 for this where Amazon S3 returns success.
+                ExceptionUtilsSleetLib.LogException(ex, Log, LogLevel.Verbose);
+            }
 
             return true;
         }

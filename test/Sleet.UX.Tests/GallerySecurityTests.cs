@@ -192,6 +192,37 @@ namespace Sleet.UX.Tests
             Volatile.Read(ref trackerRequests).Should().Be(1);
         }
 
+        // Storage hosts such as Google Cloud Storage and path style Amazon S3 serve
+        // every bucket from one site, so only images under the feed load before the
+        // reader asks.
+        [Fact]
+        public async Task GivenReadmeImagesOnTheFeedSiteOutsideTheFeedVerifyTheyWaitForTheReader()
+        {
+            var otherRequests = 0;
+            await Page.RouteAsync(new Regex(@"^https://sleet\.test/(other|feedx)/"), route =>
+            {
+                Interlocked.Increment(ref otherRequests);
+                return FulfillImageAsync(route);
+            });
+
+            await RouteReadmeAsync(
+                "![feed](" + FeedUrl + "flatcontainer/contoso.core/1.1.0/icon) " +
+                "![other bucket](https://sleet.test/other/pixel.png) " +
+                "![prefix](https://sleet.test/feedx/pixel.png) " +
+                "![parent](https://sleet.test/feed/../other/parent.png)\n");
+
+            await OpenAsync("#package/Contoso.Core/1.1.0");
+
+            var images = Readme.Locator("p");
+            await images.ScrollIntoViewIfNeededAsync();
+
+            await Expect(images.Locator("img")).ToHaveCountAsync(1);
+            await Expect(images.Locator("img[alt='feed']")).ToHaveJSPropertyAsync("naturalWidth", 1);
+            await Expect(images.Locator(".img-off")).ToHaveTextAsync(new[] { "other bucket", "prefix", "parent" });
+            await Expect(Body.GetByRole(AriaRole.Button, new() { Name = "Show images" })).ToBeVisibleAsync();
+            Volatile.Read(ref otherRequests).Should().Be(0);
+        }
+
         // Text from the address is only repeated when it reads as a package id or
         // version, so a crafted link cannot add its own message to the page.
         [Theory]

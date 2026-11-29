@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NuGet.Common;
+using NuGet.Packaging;
 
 namespace Sleet
 {
@@ -280,6 +281,12 @@ namespace Sleet
             {
                 log.LogError($"Invalid package '{file}'.");
                 throw;
+            }
+
+            // The id is used in the feed paths, an id such as ../a would replace other files on the feed.
+            if (!PackageIdValidator.IsValidPackageId(packageInput.Identity.Id))
+            {
+                throw new InvalidDataException($"Invalid package '{file}', the package id '{packageInput.Identity.Id}' is not valid.");
             }
 
             // Display a message for non-normalized packages

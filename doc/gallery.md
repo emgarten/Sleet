@@ -55,7 +55,7 @@ Anyone who can push to a feed controls its readmes, so the gallery limits what a
 - HTML isn't rendered. Formatting tags such as `<p>`, `<b>`, and `<a>` are removed and their text is kept, `<br>` and `<img>` work like their markdown versions, and other tags, such as `<script>`, show as text.
 - Only absolute `http`, `https`, and `mailto` links to other sites are followed. Other links, including relative links such as `docs/usage.md` and links to the feed's own site, show as text.
 - Only absolute `http` and `https` images are shown, and they load without sending the gallery's address. An image with a relative path, or one that fails to load, shows its alt text.
-- Images from the feed's own site, and from the [image and badge hosts that nuget.org allows](https://learn.microsoft.com/nuget/nuget-org/package-readme-on-nuget-org#allowed-domains-for-images-and-badges), such as `img.shields.io`, load with the readme. Loading an image tells its site that someone is reading the readme, so images from other sites show their alt text until you select **Show images** above the readme.
+- Images under the feed's URL, and from the [image and badge hosts that nuget.org allows](https://learn.microsoft.com/nuget/nuget-org/package-readme-on-nuget-org#allowed-domains-for-images-and-badges), such as `img.shields.io`, load with the readme. Loading an image tells its site that someone is reading the readme, so other images show their alt text until you select **Show images** above the readme. This includes images elsewhere on the feed's site, because storage hosts such as Google Cloud Storage serve many buckets from the same site.
 - Readmes larger than 1 MB show as plain text.
 
 ### Link previews

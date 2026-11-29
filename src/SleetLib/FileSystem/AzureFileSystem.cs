@@ -104,9 +104,10 @@ namespace Sleet
                         .Where(item =>
                             string.IsNullOrEmpty(FeedSubPath) ||
                             item.Name.StartsWith(FeedSubPath, StringComparison.Ordinal))
-                        .Select(item =>
-                            Get(new BlobUriBuilder(_container.Uri) { BlobName = item.Name }.ToUri())
-                            ));
+                        // Remove the sub path, GetRelativePath adds it back. The root is the container when the sub path
+                        // comes from feedSubPath instead of path, so a URI built from the full blob name would repeat it.
+                        .Select(item => Get(GetPath(item.Name.Substring(FeedSubPath?.Length ?? 0))))
+                        );
             }
 
             return blobs;

@@ -61,10 +61,10 @@ dotnet tool install -g sleet
 
 `sleet` should now be on your *PATH*.
 
-In CI scripts, pin a major version so a new major release can't change your build unexpectedly:
+In CI scripts, pin the major version you use so a new major release can't change your build unexpectedly. Replace `<major>` with the first number that `sleet --version` prints:
 
 ```bash
-dotnet tool install -g sleet --version "7.*"
+dotnet tool install -g sleet --version "<major>.*"
 ```
 
 ### Install as a local tool

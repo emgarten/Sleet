@@ -41,6 +41,25 @@ namespace SleetLib.Tests
             }
         }
 
+        // CI jobs run unlock before the first push creates the feed
+        [Fact]
+        public async Task UnlockCommand_GivenFeedDoesNotExistReportsFeedIsNotLocked()
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            {
+                var log = new TestLogger();
+                var feedRoot = Path.Combine(target.Root, "feed");
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(feedRoot));
+
+                (await RunAsync(fileSystem, lockId: null, TimeSpan.FromMinutes(120), log)).Should().BeTrue();
+
+                GetLogLines(log).Should().Contain("The feed does not exist, so it is not locked.");
+                log.GetMessages().Should().NotContain("does not exist. Create the folder");
+                Directory.Exists(feedRoot).Should().BeFalse();
+            }
+        }
+
         // Sleet 7.x does not write a lock id
         [Theory]
         [InlineData(LockId, "Lock id: " + LockId)]

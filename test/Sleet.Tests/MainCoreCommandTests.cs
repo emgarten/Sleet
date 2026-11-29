@@ -363,6 +363,30 @@ namespace Sleet.Tests
         }
 
         [Fact]
+        public async Task MainCore_InitWithNewSettingsOnAnExistingFeed_PrintsRecreateCommandForTheSameFeed()
+        {
+            using (var root = new TestFolder())
+            {
+                // Arrange
+                // The space in the config path and the & in the url need quotes on the command line
+                var configFolder = Path.Combine(root.Root, "my config");
+                var config = Path.Combine(configFolder, "sleet.json");
+                Directory.CreateDirectory(configFolder);
+                WriteLocalConfig(config, ("first", Path.Combine(root.Root, "first")), ("second", Path.Combine(root.Root, "second")));
+                var log = new TestLogger();
+
+                (await RunAsync(log, "init", "--config", config, "--source", "second")).Should().Be(0);
+
+                // Act
+                var exitCode = await RunAsync(log, "init", "--config", config, "--source", "second", "--set", "externalsearch:https://example.org/search/query?a=1&b=2");
+
+                // Assert
+                exitCode.Should().Be(1);
+                log.GetMessages().Should().Contain($"To change its settings, run 'sleet recreate -c \"{config}\" -s second --set \"externalsearch:https://example.org/search/query?a=1&b=2\"'.");
+            }
+        }
+
+        [Fact]
         public async Task MainCore_RecreateWithSet_AppliesEachSettingToTheFeed()
         {
             using (var root = new TestFolder())

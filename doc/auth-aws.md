@@ -100,7 +100,7 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::123456789012:role/sleet-publisher
           aws-region: us-west-2
-      - run: dotnet tool install -g sleet --version "7.*"
+      - run: dotnet tool install -g sleet
       - run: sleet push ./nupkgs
 ```
 

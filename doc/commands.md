@@ -233,7 +233,7 @@ sleet recreate [options]
 
 | Option | Description |
 | --- | --- |
-| `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. Use a new or empty folder, because every package in it is pushed to the new feed. The folder is deleted when the command succeeds, and kept as a backup if the command fails after the packages are downloaded. See [recreate safety](backup-migration.md#recreate-safety). |
+| `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. It must be a new or empty folder outside the feed, because every package in it is pushed to the new feed. When the command succeeds the downloaded packages are deleted, and so is the folder if `recreate` created it. They're kept as a backup if the command fails after the packages are downloaded. See [recreate safety](backup-migration.md#recreate-safety). |
 | `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
 | `--set` | Change a [feed setting](feed-settings.md) on the recreated feed, in the form `{key}:{value}`. Can be repeated. The packages already on the feed are pushed with the new settings. |
 
@@ -261,7 +261,7 @@ sleet unlock [--lock-id <id>] [--older-than <minutes>] [options]
 | `--lock-id` | Only remove the lock if it has this id. Sleet shows the id when it waits for the lock. Locks taken by Sleet 7.x and earlier don't have an id. |
 | `--older-than` | Only remove the lock if it was taken more than this many minutes ago. |
 
-The [common options](#common-options) are also supported. With both options, `unlock` only removes the lock if it matches both. `unlock` doesn't take the feed lock itself, and it returns `0` whether or not it removed the lock.
+The [common options](#common-options) are also supported. With both options, `unlock` only removes the lock if it matches both. `unlock` doesn't take the feed lock itself. It returns `0` whether or not it removed the lock, and when the feed doesn't exist yet, so CI jobs can run it before the first push.
 
 Azure feeds don't have a lock to remove, because their lock expires a minute after the client that holds it stops. On Azure, `unlock` only prints a message.
 

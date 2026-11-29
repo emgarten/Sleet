@@ -10,10 +10,10 @@ Sleet is a .NET tool and requires the .NET 10 SDK or later.
 dotnet tool install -g sleet
 ```
 
-In CI scripts, pin a major version so a new major release can't change your build unexpectedly:
+In CI scripts, pin the major version you use so a new major release can't change your build unexpectedly. Replace `<major>` with the first number that `sleet --version` prints:
 
 ```
-dotnet tool install -g sleet --version "7.*"
+dotnet tool install -g sleet --version "<major>.*"
 ```
 
 To pin an exact version for a repository, use a [local tool manifest](https://learn.microsoft.com/dotnet/core/tools/local-tools-how-to-use):

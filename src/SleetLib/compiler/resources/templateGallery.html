@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!-- Only the script and style blocks in this file can run. A test checks that
      these hashes match them, and prints the new policy when either changes. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ew/yID6oPA/6mYgbs1tFhGXOCDFGNtHqTpDw2HBIr2M=' 'sha256-xbGfae7Upyfo5nZeBHPkfjNZNJN0jo0YXEuFKwkoD0k='; style-src 'sha256-kBaRp/7kNQ72bhL9R7tEoEuo8bvXKvwPGjGFhQgWNe0='; img-src 'self' data: https: http:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ew/yID6oPA/6mYgbs1tFhGXOCDFGNtHqTpDw2HBIr2M=' 'sha256-Y2wbe+H/r0YPO3v5p9NuOICiBHbP9Ag9uC4SFiZnxYw='; style-src 'sha256-kBaRp/7kNQ72bhL9R7tEoEuo8bvXKvwPGjGFhQgWNe0='; img-src 'self' data: https: http:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Sleet package feed</title>
@@ -1008,10 +1008,11 @@ footer{max-width:1000px;margin:0 auto;padding:4px 20px 32px;color:var(--muted);f
       return a;
     }
 
-    // Loading an image tells its host who is reading the readme. Images from
-    // the feed's own site and from the hosts nuget.org trusts load with the
-    // readme, over https as nuget.org does. Others are held back until the
-    // reader asks for them.
+    // Loading an image tells its host who is reading the readme. Images under
+    // the feed's root, and from the hosts nuget.org trusts over https as
+    // nuget.org does, load with the readme. Others are held back until the
+    // reader asks for them. That includes the rest of the feed's site, which
+    // can be a storage host shared with other buckets.
     var IMAGE_HOSTS = Object.create(null);
     ("api.codacy.com api.codeclimate.com api.dependabot.com api.reuse.software api.travis-ci.com " +
       "app.codacy.com app.deepsource.com avatars.githubusercontent.com badgen.net badges.gitter.im " +
@@ -1032,8 +1033,8 @@ footer{max-width:1000px;margin:0 auto;padding:4px 20px 32px;color:var(--muted);f
     var held = [];
 
     function trustedImage(url) {
+      if (url.indexOf(ROOT) === 0) return url;
       var u = new URL(url);
-      if (u.origin === location.origin) return url;
       if (!IMAGE_HOSTS[u.hostname] && !RE_ACTIONS_BADGE.test(url)) return "";
       u.protocol = "https:";
       return u.href;

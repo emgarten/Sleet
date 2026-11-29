@@ -56,6 +56,8 @@ Use a long lifetime for immutable files because package versions are normally no
 
 Long mutable caching means stale reads. NuGet may not discover a newly pushed version until the cached index expires or is purged.
 
+On Google Cloud Storage, keep `mutableCacheControl` as `no-store`. Cloud Storage caches public files, and Sleet reads the feed's JSON files through that cache when it updates the feed, so a cached copy of a file makes a push remove packages from the feed.
+
 Sleet uploads `.nupkg` files first, then `.nuspec` files, then other package data, then `index.json` files, then the search query file. This ordering helps clients avoid seeing an index entry before the package file exists.
 
 Be careful with `push --force` and `delete` if immutable files have long cache lifetimes. A CDN can keep old bytes, and NuGet also keeps restored packages in the global packages folder.
@@ -107,4 +109,4 @@ Amazon CloudFront can use an S3 bucket as an origin. AWS recommends S3 regional 
 
 Cloudflare respects origin `Cache-Control` headers for cacheable responses, but it does not cache JSON by file extension by default. Use Cache Rules if you want Cloudflare to cache Sleet JSON and extensionless query files.
 
-Google Cloud Storage caches public files up to 10 MiB based on their `Cache-Control` header, and you can't purge this cache. For cache invalidation or a custom domain over HTTPS, use Cloud CDN with an external Application Load Balancer. See [Create a Google Cloud Storage feed](feed-type-gcs.md#caching).
+Google Cloud Storage caches public files up to 10 MiB based on their `Cache-Control` header, and you can't purge this cache. Keep `mutableCacheControl` as `no-store` there. For cache invalidation or a custom domain over HTTPS, use Cloud CDN with an external Application Load Balancer. See [Create a Google Cloud Storage feed](feed-type-gcs.md#caching).

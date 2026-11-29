@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using AwesomeAssertions;
 using NuGet.Packaging.Core;
 using NuGet.Test.Helpers;
@@ -370,6 +371,40 @@ namespace SleetLib.Tests
 
                 await action.Should().ThrowAsync<Exception>();
                 log.GetMessages().Should().Contain($"Invalid package '{packagePath}'.");
+            }
+        }
+
+        [Theory]
+        [InlineData("x/../a")]
+        [InlineData("..")]
+        public async Task PushCommand_GivenAnInvalidPackageIdVerifyThrowsAndFeedUnchanged(string id)
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var invalidPackagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            {
+                var log = new TestLogger();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var settings = new LocalSettings();
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                var nupkgPath = Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg");
+                var indexJsonPath = Path.Combine(target.Root, "index.json");
+                var nupkgBefore = File.ReadAllBytes(nupkgPath);
+                var indexJsonBefore = File.ReadAllText(indexJsonPath);
+
+                // The id in the nuspec is used in the feed paths, ../ would point to other files on the feed
+                var invalidPackage = new TestNupkg("b", "1.0.0");
+                invalidPackage.Nuspec.XMLOverride = XDocument.Parse($"<package><metadata><id>{id}</id><version>1.0.0</version><authors>b</authors><description>b</description></metadata></package>");
+                var invalidPackagePath = invalidPackage.Save(invalidPackagesFolder.Root).FullName;
+
+                Func<Task> action = async () => await PushCommand.RunAsync(settings, fileSystem, new List<string>() { invalidPackagePath }, false, false, log);
+
+                await action.Should().ThrowAsync<InvalidDataException>().WithMessage($"Invalid package '{invalidPackagePath}', the package id '{id}' is not valid.");
+                File.ReadAllBytes(nupkgPath).Should().Equal(nupkgBefore);
+                File.ReadAllText(indexJsonPath).Should().Be(indexJsonBefore);
             }
         }
 

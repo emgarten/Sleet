@@ -41,6 +41,7 @@ namespace SleetLib.Tests
                 request.BucketName.Should().Be(AmazonS3TestUtility.BucketName);
                 request.Key.Should().Be(AmazonS3FileSystemLock.LockFile);
                 request.IfNoneMatch.Should().Be("*");
+                request.Headers.CacheControl.Should().Be("no-store");
                 request.ServerSideEncryptionMethod.Should().Be(ServerSideEncryptionMethod.AES256);
                 request.DisablePayloadSigning.Should().BeTrue();
                 var json = ParseLockJson(request.ContentBody);
@@ -188,7 +189,26 @@ namespace SleetLib.Tests
                 await feedLock.ReleaseAsync(TestContext.Current.CancellationToken);
 
                 store.PutRequests.Should().ContainSingle().Which.IfNoneMatch.Should().BeNull();
+                store.PutRequests[0].Headers.CacheControl.Should().Be("no-store");
                 store.DeleteRequests.Should().ContainSingle().Which.IfMatch.Should().BeNull();
+                store.Content.Should().BeNull();
+            }
+        }
+
+        // Cloud Storage returns 404 when it deletes a file that doesn't exist, where Amazon S3 returns success.
+        [Fact]
+        public async Task AmazonS3FileSystemLock_RemoveLockAsync_WhenLockIsRemovedBeforeDeleteReturnsTrue()
+        {
+            var store = new LockObjectStore { DeleteMissingError = HttpStatusCode.NotFound };
+            store.Write(OtherLock);
+            var log = new TestLogger();
+            using (var feedLock = CreateLock(store, log, conditionalWrites: false))
+            {
+                var info = await feedLock.GetLockInfoAsync(TestContext.Current.CancellationToken);
+                store.BeforeDelete = store.Clear;
+
+                (await feedLock.RemoveLockAsync(info, TestContext.Current.CancellationToken)).Should().BeTrue();
+                store.DeleteRequests.Should().ContainSingle();
                 store.Content.Should().BeNull();
             }
         }
@@ -475,6 +495,9 @@ namespace SleetLib.Tests
             // Error for DELETE requests with If-Match.
             public HttpStatusCode? ConditionalDeleteError { get; set; }
 
+            // Error for DELETE requests without If-Match when there is no lock.
+            public HttpStatusCode? DeleteMissingError { get; set; }
+
             // Runs once before the next PUT, a returned status code fails the request.
             public Func<PutObjectRequest, HttpStatusCode?> BeforePut { get; set; }
 
@@ -563,6 +586,10 @@ namespace SleetLib.Tests
                     {
                         error = HttpStatusCode.PreconditionFailed;
                     }
+                }
+                else if (Content is null)
+                {
+                    error = DeleteMissingError;
                 }
 
                 if (error.HasValue)

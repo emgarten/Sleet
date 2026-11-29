@@ -29,7 +29,17 @@ namespace Sleet
         /// <summary>
         /// Initialize the feed. setSettings are feed settings in the form {key}:{value} to apply to the new feed.
         /// </summary>
-        public static async Task<bool> RunAsync(LocalSettings settings, ISleetFileSystem source, bool enableCatalog, IEnumerable<string> setSettings, ILogger log, CancellationToken token)
+        public static Task<bool> RunAsync(LocalSettings settings, ISleetFileSystem source, bool enableCatalog, IEnumerable<string> setSettings, ILogger log, CancellationToken token)
+        {
+            return RunAsync(settings, source, enableCatalog, setSettings, feedArguments: [], log: log, token: token);
+        }
+
+        /// <summary>
+        /// Initialize the feed. setSettings are feed settings in the form {key}:{value} to apply to the new feed.
+        /// feedArguments are the command line arguments that select the feed, such as -c and -s. They are added to the
+        /// recreate command that is printed when the feed already exists, so that the command changes the same feed.
+        /// </summary>
+        public static async Task<bool> RunAsync(LocalSettings settings, ISleetFileSystem source, bool enableCatalog, IEnumerable<string> setSettings, IEnumerable<string> feedArguments, ILogger log, CancellationToken token)
         {
             // Check the settings before the feed is read or changed
             var values = FeedSettingsUtility.ParseAndValidateSettingValues(setSettings);
@@ -60,7 +70,8 @@ namespace Sleet
 
                 if (conflicts.Count > 0)
                 {
-                    log.LogError($"{source.BaseURI.AbsoluteUri} is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate {string.Join(" ", conflicts.Select(e => $"--set {e}"))}'.");
+                    var arguments = feedArguments.Concat(conflicts.SelectMany(e => new[] { "--set", e })).Select(QuoteArgument);
+                    log.LogError($"{source.BaseURI.AbsoluteUri} is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate {string.Join(" ", arguments)}'.");
                     return false;
                 }
 
@@ -84,6 +95,19 @@ namespace Sleet
             }
 
             return success;
+        }
+
+        /// <summary>
+        /// Quote an argument that has spaces or characters that shells treat as special, such as &amp; in a url.
+        /// </summary>
+        private static string QuoteArgument(string value)
+        {
+            if (value.Length > 0 && value.All(c => char.IsAsciiLetterOrDigit(c) || "-_.:/\\=".Contains(c)))
+            {
+                return value;
+            }
+
+            return $"\"{value.Replace("\"", "\\\"")}\"";
         }
 
         public static Task<bool> InitAsync(SleetContext context)

@@ -37,13 +37,13 @@ dotnet tool uninstall -g sleet
 
 ## Pin a version in CI
 
-In build scripts, pin the major version. A new major release can then never change your build without you knowing:
+In build scripts, pin the major version you use. A new major release can then never change your build without you knowing. Replace `<major>` with the first number that `sleet --version` prints:
 
 ```bash
-dotnet tool install -g sleet --version "7.*"
+dotnet tool install -g sleet --version "<major>.*"
 ```
 
-Check the [release notes](https://github.com/emgarten/Sleet/blob/main/ReleaseNotes.md) before you move to a new major version.
+Check the [release notes](https://github.com/emgarten/Sleet/blob/main/ReleaseNotes.md) before you move to a new major version. To pin an exact version instead, use a [local tool](#local-tool).
 
 ## Local tool
 

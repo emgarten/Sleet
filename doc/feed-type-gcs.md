@@ -101,7 +101,9 @@ The Cloud Storage XML API doesn't support the conditional write that Sleet uses 
 
 ## Caching
 
-Cloud Storage [caches public files](https://cloud.google.com/storage/docs/caching) based on their `Cache-Control` header, and you can't purge this cache. Sleet sets `Cache-Control: no-store` on feed files by default, so Cloud Storage doesn't cache them. To cache packages, set `immutableCacheControl`, for example to `public, max-age=31536000, immutable`. Feed JSON files change with every push, so keep `mutableCacheControl` as `no-store` or use a short `max-age`. See [CDN and caching](cdn-caching.md).
+Cloud Storage [caches public files](https://cloud.google.com/storage/docs/caching) based on their `Cache-Control` header, and you can't purge this cache. Sleet sets `Cache-Control: no-store` on feed files by default, so Cloud Storage doesn't cache them. To cache packages, set `immutableCacheControl`, for example to `public, max-age=31536000, immutable`.
+
+Keep `mutableCacheControl` as `no-store`. Sleet reads the feed's JSON files through the same cache when it updates the feed, so a cached copy of a file makes a push remove packages from the feed. See [CDN and caching](cdn-caching.md).
 
 ## Use the feed
 

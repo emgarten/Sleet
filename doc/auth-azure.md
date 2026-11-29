@@ -113,7 +113,7 @@ Don't put the key in a file that is checked in. Use one of these instead:
 
 Sleet logs a warning about connection strings at the `detailed` verbosity level. You can ignore it if you chose this option on purpose.
 
-Sleet doesn't read a shared access signature (SAS) from `path`. Only the storage account URL in `path` is used.
+Sleet doesn't support shared access signatures (SAS), in `path` or in a connection string. Use Entra ID or an account key instead. With a SAS, Sleet fails or stores files with the wrong content type, and its errors can print the signature in logs.
 
 ## Local testing with Azurite
 
