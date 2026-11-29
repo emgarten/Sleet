@@ -390,6 +390,33 @@ namespace Sleet.Tests
         }
 
         [Fact]
+        public async Task MainCore_GalleryUpdateAndRemove_ChangeTheGalleryWithoutRecreate()
+        {
+            using (var root = new TestFolder())
+            {
+                // Arrange
+                var feed = Path.Combine(root.Root, "feed");
+                var config = Path.Combine(root.Root, "sleet.json");
+                var gallery = Path.Combine(feed, "index.html");
+                var settingsPath = Path.Combine(feed, "sleet.settings.json");
+                WriteLocalConfig(config, ("local", feed));
+                var log = new TestLogger();
+
+                (await RunAsync(log, "init", "--config", config, "--set", "galleryenabled:false")).Should().Be(0);
+                File.Exists(gallery).Should().BeFalse();
+
+                // Act & Assert
+                (await RunAsync(log, "gallery", "update", "--config", config)).Should().Be(0);
+                File.Exists(gallery).Should().BeTrue();
+                FeedSettingsUtility.GetSettings(JObject.Parse(File.ReadAllText(settingsPath)))["galleryenabled"].Should().Be("true");
+
+                (await RunAsync(log, "gallery", "remove", "--config", config)).Should().Be(0);
+                File.Exists(gallery).Should().BeFalse();
+                FeedSettingsUtility.GetSettings(JObject.Parse(File.ReadAllText(settingsPath)))["galleryenabled"].Should().Be("false");
+            }
+        }
+
+        [Fact]
         public async Task MainCore_FeedSettingsWithUnknownSetKey_ReturnsOneAndLogsError()
         {
             using (var root = new TestFolder())

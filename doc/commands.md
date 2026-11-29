@@ -301,7 +301,7 @@ sleet feed-settings --get-all
 sleet feed-settings --set badgesenabled:true
 ```
 
-If a `--set` key or value is wrong, the command stops without changing the feed. When a change only takes effect after `recreate`, such as turning on the catalog, the command ends with `Run 'recreate' to rebuild the feed with the new settings:` and the keys that need it. [Feed settings](feed-settings.md#settings) says when each setting takes effect. To change those settings and rebuild in one step, use [recreate](#recreate) `--set` instead.
+If a `--set` key or value is wrong, the command stops without changing the feed. When a change only takes effect after `recreate`, such as turning on the catalog, the command ends with `Run 'recreate' to rebuild the feed with the new settings:` and the keys that need it. [Feed settings](feed-settings.md#settings) says when each setting takes effect. To change those settings and rebuild in one step, use [recreate](#recreate) `--set` instead. When a change turns the gallery on or off, the command ends with the [gallery update](#gallery-update) or [gallery remove](#gallery-remove) command that applies it.
 
 ## retention settings
 
@@ -349,4 +349,36 @@ sleet retention prune --stable 5 --prerelease 2 --dry-run
 
 # Prune two packages
 sleet retention prune --package PackageA --package PackageB --stable 2 --prerelease 1
+```
+
+## gallery update
+
+Writes the [package gallery](gallery.md) from the version of Sleet that you're running to the feed's `index.html`, and turns on the `galleryenabled` [feed setting](feed-settings.md#galleryenabled). Use it to update the gallery to a newer version of Sleet, or to add the gallery to an existing feed, without running [recreate](#recreate).
+
+```text
+sleet gallery update [options]
+```
+
+Only the [common options](#common-options) are supported.
+
+`gallery update` replaces `index.html` even if it's a [custom page](gallery.md#use-a-custom-page). It also adds the resource that links packages to the gallery to `index.json` if it's missing. It doesn't change the packages on the feed, and it doesn't create a feed that doesn't exist.
+
+```bash
+sleet gallery update --source feed
+```
+
+## gallery remove
+
+Deletes the [package gallery](gallery.md), `index.html`, from the feed, and turns off the `galleryenabled` [feed setting](feed-settings.md#galleryenabled), without running [recreate](#recreate).
+
+```text
+sleet gallery remove [options]
+```
+
+Only the [common options](#common-options) are supported.
+
+`gallery remove` deletes `index.html` even if it's a [custom page](gallery.md#use-a-custom-page), and removes the resource that links packages to the gallery from `index.json`. Later pushes and `recreate` don't add the gallery back. If the feed has no gallery and `galleryenabled` is already `false`, it makes no changes and succeeds.
+
+```bash
+sleet gallery remove --source feed
 ```

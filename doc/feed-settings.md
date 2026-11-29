@@ -19,7 +19,7 @@ sleet feed-settings --unset badgesenabled
 
 Keys aren't case-sensitive. `--set` only accepts the keys in the [settings](#settings) table, and checks each value. If a key or value is wrong, `feed-settings` stops without changing the feed. Older versions of Sleet saved any key, so `--get-all` can show a key that has no effect, such as a misspelled one. Remove it with `--unset`, which accepts any key.
 
-Only some settings need `recreate`. The table below says when each one takes effect. When a change needs `recreate`, `feed-settings` ends with `Run 'recreate' to rebuild the feed with the new settings:` and the keys that need it.
+Only some settings need `recreate`. The table below says when each one takes effect. When a change needs `recreate`, `feed-settings` ends with `Run 'recreate' to rebuild the feed with the new settings:` and the keys that need it. When a change turns the [gallery](#galleryenabled) on or off, it ends with the `sleet gallery` command that applies it, such as `Run 'sleet gallery remove' to remove the gallery from the feed.`
 
 ### Set settings with init and recreate
 
@@ -45,7 +45,7 @@ Like `feed-settings`, `init` and `recreate` only accept the keys in the [setting
 | [`catalogenabled`](#catalogenabled) | `false` | After `recreate`. |
 | [`catalogpagesize`](#catalogpagesize) | `1024` | On the next push. |
 | [`badgesenabled`](#badgesenabled) | `false` | On the next push. Run `recreate` to add badges for packages already on the feed. |
-| [`galleryenabled`](#galleryenabled) | `true` | After `recreate`. |
+| [`galleryenabled`](#galleryenabled) | `true` | After `gallery update`, `gallery remove`, or `recreate`. |
 | [`externalsearch`](#externalsearch) | Not set | Right away. |
 | [`retentionmaxstableversions`](#retention-settings) | Not set | On the next push. |
 | [`retentionmaxprereleaseversions`](#retention-settings) | Not set | On the next push. |
@@ -69,7 +69,7 @@ When `true`, `push` and `delete` update the [version badge](badges.md) files und
 
 When `true`, the feed has a [package gallery](gallery.md), a web page for browsing its packages. Sleet writes it to `index.html` at the root of the feed, and adds a resource to `index.json` that links packages to their page in the gallery. Feeds that don't have this setting, such as feeds created by older versions of Sleet, are treated as `true`.
 
-Sleet applies the setting only when it creates the feed, with `init`, the first push to a new feed, or `recreate`. Pushing to an existing feed never adds or removes the gallery. To change it on an existing feed, run `sleet recreate --set galleryenabled:false` or `sleet recreate --set galleryenabled:true`. To create a new feed without the gallery, run `sleet init --set galleryenabled:false` before the first push. See [enable or disable the gallery](gallery.md#enable-or-disable-the-gallery).
+Sleet applies the setting when it creates the feed, with `init`, the first push to a new feed, or `recreate`. Pushing to an existing feed never adds or removes the gallery. To change it on an existing feed, run [gallery remove](commands.md#gallery-remove) or [gallery update](commands.md#gallery-update), which remove or add the gallery right away and change this setting to match. To create a new feed without the gallery, run `sleet init --set galleryenabled:false` before the first push. See [enable or disable the gallery](gallery.md#enable-or-disable-the-gallery).
 
 ## externalsearch
 

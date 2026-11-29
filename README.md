@@ -133,6 +133,8 @@ For other storage backends see the [documentation](#documentation).
 | `feed-settings` | Read or modify feed settings |
 | `retention prune` | Apply package retention rules |
 | `retention settings` | Configure package retention limits |
+| `gallery update` | Add or update the package gallery on a feed |
+| `gallery remove` | Remove the package gallery from a feed |
 
 See [commands](doc/commands.md) for full details and options.
 

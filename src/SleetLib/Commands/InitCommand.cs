@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -16,8 +14,6 @@ namespace Sleet
         /// Package gallery written to the root of the feed.
         /// </summary>
         public const string GalleryFileName = "index.html";
-
-        private const string GalleryTemplateName = "templateGallery.html";
 
         public static Task<bool> RunAsync(LocalSettings settings, ISleetFileSystem source, ILogger log)
         {
@@ -192,7 +188,7 @@ namespace Sleet
             array?.Add(GetServiceIndexEntry(baseUri, relativeFilePath, type, comment));
         }
 
-        private static JObject GetServiceIndexEntry(Uri baseUri, string relativeFilePath, string type, string comment)
+        internal static JObject GetServiceIndexEntry(Uri baseUri, string relativeFilePath, string type, string comment)
         {
             var id = UriUtility.GetPath(baseUri, relativeFilePath);
             var url = id.AbsoluteUri;
@@ -312,20 +308,16 @@ namespace Sleet
             }
 
             // Visual Studio uses this to link each package to its page in the gallery.
-            AddServiceIndexEntry(context.Source.BaseURI, GalleryFileName + "#package/{id}/{version}", "PackageDetailsUriTemplate/5.1.0", "URI template used by NuGet Client to construct a URL for viewing package details.", serviceIndexJson);
+            GalleryUtility.SetPackageDetailsResource(context.Source.BaseURI, serviceIndexJson);
 
-            var file = context.Source.Get(GalleryFileName);
-
-            // Sleet only ever creates the file. An existing file may be a custom page,
-            // so it is left alone. Recreate deletes the feed first and writes a fresh copy.
-            if (await file.Exists(context.Log, context.Token))
+            // Init only creates the file. An existing file may be a custom page, so it is left alone.
+            // Recreate deletes the feed first and writes a fresh copy, and 'sleet gallery update' replaces it.
+            if (await GalleryUtility.GetGalleryFile(context.Source).Exists(context.Log, context.Token))
             {
                 return false;
             }
 
-            var html = await TemplateUtility.LoadTemplateFile(GalleryTemplateName, context.OperationStart, context.Source.BaseURI);
-
-            await file.Write(new MemoryStream(Encoding.UTF8.GetBytes(html)), context.Log, context.Token);
+            await GalleryUtility.WriteGalleryFileAsync(context);
 
             return true;
         }
