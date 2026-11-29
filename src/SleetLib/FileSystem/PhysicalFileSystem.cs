@@ -75,8 +75,17 @@ namespace Sleet
         {
             var success = true;
 
+            var files = await GetFiles(log, token);
+            var nestedFeeds = NestedFeedUtility.GetNestedFeedRoots(Root, files.Select(e => e.RootPath));
+            var nestedFeedPaths = nestedFeeds.Select(e => new Uri(e).LocalPath).ToList();
+
+            foreach (var nestedFeedPath in nestedFeedPaths)
+            {
+                log.LogWarning($"Skipping {nestedFeedPath}, it contains another feed.");
+            }
+
             // Clear all files except the lock file
-            foreach (var file in await GetFiles(log, token))
+            foreach (var file in files.Where(e => !NestedFeedUtility.IsInNestedFeed(e.RootPath, nestedFeeds)))
             {
                 try
                 {
@@ -91,8 +100,32 @@ namespace Sleet
             }
 
             // Clear any remaining directories
-            foreach (var dir in Directory.GetDirectories(LocalRoot))
+            success &= DeleteDirectories(LocalRoot, nestedFeedPaths, log);
+
+            return success;
+        }
+
+        /// <summary>
+        /// Delete the sub folders of a folder, except folders that contain another feed.
+        /// </summary>
+        private static bool DeleteDirectories(string parent, IReadOnlyList<string> nestedFeedPaths, ILogger log)
+        {
+            var success = true;
+
+            foreach (var dir in Directory.GetDirectories(parent))
             {
+                var dirPath = dir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+                if (nestedFeedPaths.Any(e => e.StartsWith(dirPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (!nestedFeedPaths.Any(e => StringComparer.OrdinalIgnoreCase.Equals(e, dirPath)))
+                    {
+                        success &= DeleteDirectories(dir, nestedFeedPaths, log);
+                    }
+
+                    continue;
+                }
+
                 try
                 {
                     Directory.Delete(dir, recursive: true);

@@ -111,6 +111,14 @@ https://myaccount.blob.core.windows.net/feed/ is missing sleet files. Use 'sleet
 
 The storage exists, but there's no `index.json` at the feed root. Only `push` and `init` set up a new feed. If the feed should already exist, check `path` and `feedSubPath`, since they may point to the wrong folder.
 
+### Feed is already initialized
+
+```text
+https://myaccount.blob.core.windows.net/feed/ is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate --set catalogenabled:true'.
+```
+
+`init` ran on a feed that already exists, with settings that the feed doesn't have, and didn't change the feed. To change the settings, run the command from the message. To keep the feed's current settings, remove those settings from the `init` command. See [settings and init](feed-settings.md#settings-and-init).
+
 ### Unable to use feed
 
 ```text
@@ -216,7 +224,7 @@ With `--force`, `recreate` doesn't stop for these problems. It deletes the `.nup
 
 If you copy packages out of the feed to keep them, don't pass that folder to `--nupkg-path`, because `recreate` deletes that folder when it succeeds.
 
-If the listed `.nupkg` files belong to another feed in a sub folder of the same container or bucket, `recreate` would delete that feed too. See [what feeds in the same container or bucket share](multiple-feeds.md#what-feeds-in-the-same-container-or-bucket-share).
+`recreate` keeps other feeds in sub folders of the feed and doesn't list their `.nupkg` files. If the listed files are in a sub folder that holds another feed, that feed is missing its `index.json` or `sleet.settings.json`, so `recreate` would delete it. See [destroy](commands.md#destroy).
 
 ## NuGet can't read the feed
 

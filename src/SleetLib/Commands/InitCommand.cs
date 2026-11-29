@@ -43,10 +43,34 @@ namespace Sleet
                 throw new ArgumentException("Invalid combination of arguments. --with-catalog may not be combined with catalogenabled:false.");
             }
 
+            var hasBucket = await source.HasBucket(log, token);
+
             // A missing bucket has no settings to read, InitAsync creates it
-            var feedSettings = await source.HasBucket(log, token)
+            var feedSettings = hasBucket
                 ? await FeedSettingsUtility.GetSettingsOrDefault(source, log, token)
                 : new FeedSettings();
+
+            // Init only creates feeds. Running it on an existing feed would reset its settings and index.json.
+            if (hasBucket && await source.Get("index.json").ExistsWithFetch(log, token))
+            {
+                var requested = FeedSettingsUtility.ApplySettings(feedSettings, values);
+                requested.CatalogEnabled |= enableCatalog;
+
+                var current = FeedSettingsUtility.LoadSettings(feedSettings);
+                var conflicts = FeedSettingsUtility.LoadSettings(requested)
+                    .Where(e => !current.TryGetValue(e.Key, out var value) || !StringComparer.Ordinal.Equals(value, e.Value))
+                    .Select(e => $"{e.Key}:{e.Value}")
+                    .ToList();
+
+                if (conflicts.Count > 0)
+                {
+                    log.LogError($"{source.BaseURI.AbsoluteUri} is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate {string.Join(" ", conflicts.Select(e => $"--set {e}"))}'.");
+                    return false;
+                }
+
+                log.LogMinimal($"{source.BaseURI.AbsoluteUri} is already initialized. No changes were made.");
+                return true;
+            }
 
             feedSettings.CatalogEnabled = enableCatalog;
 
@@ -82,7 +106,6 @@ namespace Sleet
             await SourceUtility.EnsureBucketOrThrow(source, autoCreateBucket, log, token);
 
             var exitCode = true;
-            var noChanges = true;
             var now = DateTimeOffset.UtcNow;
 
             var context = new SleetContext()
@@ -106,48 +129,39 @@ namespace Sleet
             }
 
             // Create service index.json
-            noChanges &= !await CreateServiceIndexAsync(source, log, now, token);
+            await CreateServiceIndexAsync(source, log, now, token);
 
             var serviceIndexFile = source.Get("index.json");
             var serviceIndexJson = await serviceIndexFile.GetJson(log, token);
-            var serviceIndexJsonBefore = serviceIndexJson.DeepClone();
 
             serviceIndexJson["resources"] = new JArray();
 
             // Create sleet.settings.json
-            noChanges &= !await CreateSettingsAsync(source, feedSettings, log, now, serviceIndexJson, token);
+            await CreateSettingsAsync(source, feedSettings, log, now, serviceIndexJson, token);
 
             // Create catalog/index.json
             if (feedSettings.CatalogEnabled)
             {
-                noChanges &= !await CreateCatalogAsync(source, log, now, serviceIndexJson, token);
+                await CreateCatalogAsync(source, log, now, serviceIndexJson, token);
             }
 
             // Create autocomplete
-            noChanges &= !await CreateAutoCompleteAsync(source, log, now, serviceIndexJson, token);
+            await CreateAutoCompleteAsync(source, log, now, serviceIndexJson, token);
 
             // Create search
-            noChanges &= !await CreateSearchAsync(source, log, now, serviceIndexJson, token);
+            await CreateSearchAsync(source, log, now, serviceIndexJson, token);
 
             // Create package index
-            noChanges &= !await CreatePackageIndexAsync(context, serviceIndexJson);
+            await CreatePackageIndexAsync(context, serviceIndexJson);
 
             // Create index.html
-            noChanges &= !await CreateGalleryAsync(context, serviceIndexJson);
+            await CreateGalleryAsync(context, serviceIndexJson);
 
             // Additional entries
             AddServiceIndexEntry(source.BaseURI, "registration/", "RegistrationsBaseUrl/3.4.0", "Package registrations used for search and packages.config.", serviceIndexJson);
             AddServiceIndexEntry(source.BaseURI, "", "ReportAbuseUriTemplate/3.0.0", "Report abuse template.", serviceIndexJson);
             AddServiceIndexEntry(source.BaseURI, "flatcontainer/", "PackageBaseAddress/3.0.0", "Packages used by project.json", serviceIndexJson);
             AddServiceIndexEntry(source.BaseURI, "flatcontainer/{lower_id}/{lower_version}/readme", "ReadmeUriTemplate/6.13.0", "URI template used by NuGet Client to construct a URL for downloading a package's README.", serviceIndexJson);
-
-            // Check if services changed
-            noChanges &= serviceIndexJsonBefore.Equals(serviceIndexJson);
-
-            if (noChanges)
-            {
-                throw new InvalidOperationException("Source is already initialized. No actions taken.");
-            }
 
             // Write the service index out
             await serviceIndexFile.Write(serviceIndexJson, log, token);

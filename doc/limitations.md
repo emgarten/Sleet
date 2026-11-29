@@ -61,7 +61,5 @@ Clients can take a while to see a new version. NuGet caches the version list of 
 
 These are problems in the current version of Sleet. Each one links to its issue on GitHub, where you can follow the fix.
 
-- `destroy` and `recreate` delete every file under the feed root, not only the feed's own files. For a feed at the root of an Azure container or S3 bucket, that includes other feeds in sub folders ([#256](https://github.com/emgarten/Sleet/issues/256)). See [what feeds in the same container or bucket share](multiple-feeds.md#what-feeds-in-the-same-container-or-bucket-share).
-- `init` doesn't stop you from running it on an existing feed, and it resets some [feed settings](feed-settings.md#settings-and-init) when you do ([#251](https://github.com/emgarten/Sleet/issues/251)).
 - Feeds made with Sleet versions older than 2.2.0 need `recreate --force` to upgrade, even though the error message says to run `recreate` ([#259](https://github.com/emgarten/Sleet/issues/259)). See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
 - The Amazon S3 lock isn't atomic, doesn't expire, and is shared by all feeds in a bucket ([#252](https://github.com/emgarten/Sleet/issues/252)). See [Amazon S3 locks](locking.md#amazon-s3-locks).

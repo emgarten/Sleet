@@ -17,6 +17,11 @@
 * Added `--set key:value` to `sleet init` and `sleet recreate` to choose [feed settings](doc/feed-settings.md) when a feed is created or rebuilt. Can be repeated, and checks keys and values before changing the feed
 * `sleet feed-settings --set` now only accepts the feed setting keys that Sleet uses, and checks their values, like `init` and `recreate`. Before, a misspelled key was saved and had no effect. `--unset` still removes any key [Issue](https://github.com/emgarten/Sleet/issues/260)
 * `sleet feed-settings` only says to run `sleet recreate` when a change needs it, such as turning the catalog or gallery on or off, and names those settings [Issue](https://github.com/emgarten/Sleet/issues/267)
+* `sleet init` no longer changes a feed that already exists. Before, it turned the catalog off and pointed search back to the static search files [Issue](https://github.com/emgarten/Sleet/issues/251)
+  * With no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds
+  * With other settings it fails without changing the feed, and prints the `sleet recreate --set` command that changes them
+* `sleet destroy` and `sleet recreate` keep other feeds in sub folders of the feed. Before, they deleted them, for example the feeds in sub folders of a container or bucket that has a feed at its root [Issue](https://github.com/emgarten/Sleet/issues/256)
+  * A sub folder is another feed when it has both `index.json` and `sleet.settings.json`. Sleet logs a warning for each one it skips
 * A `badgesenabled` feed setting value other than `true` or `false` now leaves badges off instead of turning them on
 * Removed net8.0 and net9.0 support because .NET 8 and 9 are out of support. Sleet and SleetLib now need .NET 10 or later
 * Updated NuGet.* packages to 8.0.0

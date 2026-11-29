@@ -89,8 +89,7 @@ You don't need to run `init` for most feeds, because `push` creates and initiali
 
 `init` creates the container, bucket, or folder if it doesn't exist.
 
-> [!WARNING]
-> Don't run `init` on a feed that already exists. Current versions of Sleet don't stop you, and `init` resets parts of the feed: it turns the catalog off unless you pass `--with-catalog` or `--set catalogenabled:true`, and it points search back to the static search files even if [external search](external-search.md) is set, unless you pass `--set externalsearch:<url>`. Packages aren't removed. To change settings on an existing feed, use [feed-settings](#feed-settings).
+`init` doesn't change a feed that already exists. If you pass no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds, so scripts can run it every time. If you pass a setting that the feed doesn't have, it fails without changing the feed, and prints the [recreate](#recreate) command that changes the setting. See [settings and init](feed-settings.md#settings-and-init).
 
 ```bash
 sleet init --source feed --with-catalog
@@ -220,7 +219,9 @@ sleet destroy [options]
 Only the [common options](#common-options) are supported.
 
 > [!WARNING]
-> `destroy` deletes every file under the feed root, not only the files Sleet created. If the feed doesn't use `feedSubPath`, that is every file in the Azure container or S3 bucket, including other feeds that use a sub path in the same container or bucket. For a local feed it also deletes every subfolder. Run [download](#download) first if you might need the packages.
+> `destroy` deletes every file under the feed root, not only the files Sleet created. If the feed doesn't use `feedSubPath`, that is every file in the Azure container or S3 bucket. For a local feed it also deletes every subfolder. Run [download](#download) first if you might need the packages.
+
+`destroy` keeps other feeds in sub folders of the feed, such as feeds that use a sub path in the same container or bucket. A sub folder is another feed when it has both an `index.json` and a `sleet.settings.json` file. For each one, `destroy` logs `Skipping {folder}, it contains another feed.` A damaged feed that is missing one of these files is deleted.
 
 ## recreate
 
