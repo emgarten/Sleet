@@ -182,8 +182,6 @@ See [remove a stuck lock](locking.md#remove-a-stuck-lock). To stop waiting after
 Something went wrong when recreating the feed. Feed validation has failed.
 ```
 
-On a local feed with a `baseURI` that's different from `path`, `recreate` always fails with this error. Use [rebuild a local feed without recreate](backup-migration.md#rebuild-a-local-feed-without-recreate) instead.
-
 When `recreate` fails after it has downloaded the packages, it keeps them and prints the folder:
 
 ```text

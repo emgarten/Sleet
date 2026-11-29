@@ -51,8 +51,6 @@ Unlike `feed-settings`, `init` and `recreate` only accept the keys in the [setti
 | [`retentionmaxprereleaseversions`](#retention-settings) | Not set | On the next push. |
 | [`retentiongroupbyfirstprereleaselabelcount`](#retention-settings) | Not set | On the next push. |
 
-`recreate` doesn't work on local feeds whose `baseURI` is different from `path`. For those feeds, use [rebuild a local feed without recreate](backup-migration.md#rebuild-a-local-feed-without-recreate) wherever this page says to run `recreate`.
-
 ## catalogenabled
 
 When `true`, Sleet keeps a catalog: a log of every package added to or removed from the feed, in the [NuGet catalog format](https://learn.microsoft.com/en-us/nuget/api/catalog-resource). Tools that copy or mirror feeds can read it. NuGet doesn't need it to restore packages, and it adds files to every push.
