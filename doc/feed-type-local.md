@@ -14,8 +14,6 @@ The local template uses the current directory plus `myfeed` for `path`, and `htt
 
 ```json
 {
-  "username": "",
-  "useremail": "",
   "sources": [
     {
       "name": "myLocalFeed",
@@ -33,7 +31,7 @@ Edit the file before you push packages:
 - Set `baseURI` to the URL that will serve `index.json`, such as `https://example.com/feed/`.
 
 > [!TIP]
-> Set `baseURI` before the first push. Sleet writes it into the feed files, so changing it later means rebuilding the feed. The `recreate` command doesn't work when `baseURI` is different from `path`. See [rebuild a local feed without recreate](backup-migration.md#rebuild-a-local-feed-without-recreate).
+> Set `baseURI` before the first push. Sleet writes it into the feed files, so changing it later means rebuilding the feed with `recreate`. See [change baseURI or path in place](backup-migration.md#change-baseuri-or-path-in-place).
 
 Relative `path` values are resolved relative to the folder that contains `sleet.json`. Relative paths only work when Sleet loaded a settings file. If you configure a local feed from environment variables or command-line properties and use a relative path, Sleet fails with:
 
@@ -41,7 +39,7 @@ Relative `path` values are resolved relative to the folder that contains `sleet.
 Cannot use a relative 'path' without a sleet.json file.
 ```
 
-In a `.netconfig` file, use an absolute `path`. A relative path there is resolved from the current folder, not from the folder of the `.netconfig` file.
+In `.netconfig` files, a relative `path` is resolved from the folder of the file that sets it.
 
 If the settings file contains more than one source, pass `-s` or `--source` with the source name.
 

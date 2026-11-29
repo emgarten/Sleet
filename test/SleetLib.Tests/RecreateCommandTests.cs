@@ -86,6 +86,39 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task GivenALocalFeedWithABaseUriVerifyRecreateKeepsThePackages()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var outputFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var root = UriUtility.CreateUri(target.Root);
+                var baseUri = new Uri("https://example.com/feed/");
+                var fileSystem = new PhysicalFileSystem(cache, root, baseUri);
+
+                await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, log: log, token: TestContext.Current.CancellationToken);
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                new TestNupkg("b", "2.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                var fileSystem2 = new PhysicalFileSystem(cache2, root, baseUri);
+
+                // Act
+                var success = await RecreateCommand.RunAsync(settings, fileSystem2, outputFolder.Root, false, log);
+
+                // Assert
+                success.Should().BeTrue(log.GetMessages(NuGet.Common.LogLevel.Error));
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "b", "2.0.0", "b.2.0.0.nupkg")).Should().BeTrue();
+            }
+        }
+
+        [Fact]
         public async Task GivenThatTheFeedHasNoPackagesVerifyRecreateSucceeds()
         {
             using (var packagesFolder = new TestFolder())
@@ -344,6 +377,44 @@ namespace SleetLib.Tests
                 // The feed is unchanged
                 File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
                 File.Exists(unindexedNupkg).Should().BeTrue();
+            }
+        }
+
+        [Fact]
+        public async Task GivenAFeedWithAnotherFeedInASubFolderVerifyRecreateKeepsTheOtherFeed()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var nestedPackagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var outputFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            using (var cache3 = new LocalCache())
+            using (var cache4 = new LocalCache())
+            {
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var nestedRoot = Path.Combine(target.Root, "nested");
+                Directory.CreateDirectory(nestedRoot);
+
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var nestedFileSystem = new PhysicalFileSystem(cache2, UriUtility.CreateUri(nestedRoot));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+                await InitCommand.RunAsync(settings, nestedFileSystem, log);
+
+                new TestNupkg("a", "1.0").Save(packagesFolder.Root);
+                new TestNupkg("b", "1.0").Save(nestedPackagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder }, false, false, log);
+                await PushCommand.RunAsync(settings, nestedFileSystem, new List<string>() { nestedPackagesFolder }, false, false, log);
+
+                // The nested feed's package isn't one of this feed's packages, so recreate doesn't need --force
+                var success = await RecreateCommand.RunAsync(settings, new PhysicalFileSystem(cache3, UriUtility.CreateUri(target.Root)), outputFolder, false, log);
+
+                success.Should().BeTrue();
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+                File.Exists(Path.Combine(nestedRoot, "flatcontainer", "b", "1.0.0", "b.1.0.0.nupkg")).Should().BeTrue();
+                (await ValidateCommand.RunAsync(settings, new PhysicalFileSystem(cache4, UriUtility.CreateUri(nestedRoot)), log)).Should().BeTrue();
             }
         }
 
@@ -1038,6 +1109,84 @@ namespace SleetLib.Tests
                 FeedSettingsUtility.GetSettings(settingsJson).Should().Contain("galleryenabled", "true");
                 File.Exists(Path.Combine(target.Root, "index.html")).Should().BeTrue();
                 rootJson.ToString().Should().Contain("PackageDetailsUriTemplate/5.1.0");
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+            }
+        }
+
+        [Fact]
+        public async Task GivenAFeedFromBeforeSleet220VerifyRecreateUpgradesIt()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var outputFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            using (var cache3 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                // Feeds created before Sleet 2.2.0 have no capabilities in index.json and must be upgraded.
+                var indexJsonPath = Path.Combine(target.Root, "index.json");
+                var json = JObject.Parse(File.ReadAllText(indexJsonPath));
+                json["sleet:version"] = "2.0.0";
+                json.Remove("sleet:capabilities");
+                File.WriteAllText(indexJsonPath, json.ToString());
+
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
+
+                // Act
+                var success = await RecreateCommand.RunAsync(settings, fileSystem2, outputFolder.Root, false, log);
+
+                // Assert
+                success.Should().BeTrue();
+                File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
+
+                // The recreated feed works with this version of Sleet
+                var fileSystem3 = new PhysicalFileSystem(cache3, UriUtility.CreateUri(target.Root));
+                await UpgradeUtility.EnsureCompatibility(fileSystem3, log, TestContext.Current.CancellationToken);
+            }
+        }
+
+        [Fact]
+        public async Task GivenAFeedThatNeedsANewerClientVerifyRecreateFails()
+        {
+            using (var packagesFolder = new TestFolder())
+            using (var target = new TestFolder())
+            using (var outputFolder = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                // Arrange
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+                new TestNupkg("a", "1.0.0").Save(packagesFolder.Root);
+                await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder.Root }, false, false, log);
+
+                var indexJsonPath = Path.Combine(target.Root, "index.json");
+                var json = JObject.Parse(File.ReadAllText(indexJsonPath));
+                json["sleet:capabilities"] = "schema:99999.0.0";
+                File.WriteAllText(indexJsonPath, json.ToString());
+                var indexJsonBefore = File.ReadAllText(indexJsonPath);
+
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
+
+                // Act
+                Func<Task> action = async () => await RecreateCommand.RunAsync(settings, fileSystem2, outputFolder.Root, false, log);
+
+                // Assert
+                await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("*requires a newer version of Sleet. Upgrade your Sleet client to work with this feed.");
+
+                File.ReadAllText(indexJsonPath).Should().Be(indexJsonBefore);
                 File.Exists(Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg")).Should().BeTrue();
             }
         }

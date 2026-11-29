@@ -15,6 +15,16 @@ namespace Sleet
         public static readonly string EnvVarPrefix = "SLEET_FEED_";
         public static readonly string EnvVarFeedType = "SLEET_FEED_TYPE";
 
+        /// <summary>
+        /// Name of the source created from SLEET_FEED_ environment variables.
+        /// </summary>
+        public static readonly string EnvVarFeedName = "environment_feed";
+
+        /// <summary>
+        /// Misspelled name the environment variable source had before Sleet 8.0. --source still accepts it.
+        /// </summary>
+        internal static readonly string LegacyEnvVarFeedName = "envirnoment_feed";
+
         public static Dictionary<string, string> GetPropertyMappings(List<string>? options)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -66,11 +76,8 @@ namespace Sleet
                 json["proxy"] = proxy;
                 proxy["useDefaultCredentials"] = IsTrue(GetTokenValue($"{EnvVarPrefix}PROXY_USEDEFAULTCREDENTIALS", mappings, string.Empty));
 
-                json["username"] = GetTokenValue($"{EnvVarPrefix}USERNAME", mappings, string.Empty);
-                json["useremail"] = GetTokenValue($"{EnvVarPrefix}USEREMAIL", mappings, string.Empty);
-
                 // keep a default name to avoid confusion
-                source["name"] = "envirnoment_feed";
+                source["name"] = EnvVarFeedName;
 
                 // load all env vars with SLEET_FEED_ into the source config
                 // prefer mappings over env vars

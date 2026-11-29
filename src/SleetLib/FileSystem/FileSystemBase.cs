@@ -108,7 +108,15 @@ namespace Sleet
 
             var files = await GetFiles(log, token);
 
-            foreach (var file in Files.Values)
+            // Root can be the container or bucket when feedSubPath is set, so find nested feeds from the feed URIs.
+            var nestedFeeds = NestedFeedUtility.GetNestedFeedRoots(BaseURI, files.Select(e => e.EntityUri));
+
+            foreach (var nestedFeed in nestedFeeds)
+            {
+                log.LogWarning($"Skipping {nestedFeed}, it contains another feed.");
+            }
+
+            foreach (var file in Files.Values.Where(e => !NestedFeedUtility.IsInNestedFeed(e.EntityUri, nestedFeeds)))
             {
                 try
                 {
@@ -163,12 +171,19 @@ namespace Sleet
         {
             ArgumentNullException.ThrowIfNull(path);
 
-            var file = Files.GetOrAdd(path, (uri) =>
+            // Return a tracked file before converting the path. Uri equality ignores case in Windows file paths, but
+            // converting a root path to its BaseURI path is case sensitive and throws when only the root's case differs.
+            if (Files.TryGetValue(path, out var file))
             {
-                return createFile(GetUriPair(path, caseSensitive));
-            });
+                return file;
+            }
 
-            return file;
+            var pair = GetUriPair(path, caseSensitive);
+
+            // Track files by their root path, which is where the file is stored. Requesting a file by its root path or by
+            // its BaseURI path must return the same ISleetFile, otherwise one copy keeps stale content after the other is
+            // changed or deleted.
+            return Files.GetOrAdd(pair.Root, (uri) => createFile(pair));
         }
 
         /// <summary>

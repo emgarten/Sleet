@@ -30,6 +30,15 @@ namespace Sleet
                 throw new ArgumentException("Invalid config. No sources found.");
             }
 
+            // The SLEET_FEED_ environment variable source was named envirnoment_feed before Sleet 8.0.
+            // Settings from environment variables have no file path.
+            if (settings.Path == null
+                && StringComparer.OrdinalIgnoreCase.Equals(source, SettingsUtility.LegacyEnvVarFeedName)
+                && !sources.Select(e => (JObject)e).Any(e => StringComparer.OrdinalIgnoreCase.Equals(source, JsonUtility.GetValueCaseInsensitive(e, "name"))))
+            {
+                source = SettingsUtility.EnvVarFeedName;
+            }
+
             foreach (var sourceEntry in sources.Select(e => (JObject)e))
             {
                 var sourceName = JsonUtility.GetValueCaseInsensitive(sourceEntry, "name");
@@ -220,7 +229,7 @@ namespace Sleet
                             }
                             else
                             {
-                                throw new ArgumentException($"The specified AWS profileName {profileName} could not be found. The feed must specify a valid profileName for an AWS credentials file. For help on credential files see: https://docs.aws.amazon.com/sdk-for-net/v2/developer-guide/net-dg-config-creds.html#creds-file");
+                                throw new ArgumentException($"The specified AWS profileName {profileName} could not be found. The feed must specify a valid profileName for an AWS credentials file. For help on credential files see: https://docs.aws.amazon.com/sdk-for-net/v4/developer-guide/creds-file.html");
                             }
                         }
                         // Load credentials explicitly with an accessKey and secretKey

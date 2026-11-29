@@ -25,8 +25,8 @@ namespace SleetLib.Tests
                 File.Exists(configPath).Should().BeTrue();
 
                 var json = JObject.Parse(File.ReadAllText(configPath));
-                json["username"].Value<string>().Should().Be("");
-                json["useremail"].Value<string>().Should().Be("");
+                json.ContainsKey("username").Should().BeFalse();
+                json.ContainsKey("useremail").Should().BeFalse();
                 json["sources"].Should().NotBeNull();
                 json["sources"].Count().Should().Be(1);
 
@@ -53,8 +53,12 @@ namespace SleetLib.Tests
                 var source = json["sources"][0];
                 source["name"].Value<string>().Should().Be("myAzureFeed");
                 source["type"].Value<string>().Should().Be("azure");
-                source["container"].Value<string>().Should().Be("myfeed");
-                source["connectionString"].Value<string>().Should().Be(AzureFileSystem.AzureEmptyConnectionString);
+                source["container"].Value<string>().Should().Be("feed");
+                source["path"].Value<string>().Should().Be("https://myaccount.blob.core.windows.net/feed/");
+                source["connectionString"].Should().BeNull();
+
+                var fileSystem = await FileSystemFactory.CreateFileSystemAsync(new LocalSettings { Json = json }, new LocalCache(), "myAzureFeed", NullLogger.Instance);
+                fileSystem.Should().BeOfType<AzureFileSystem>();
             }
         }
 

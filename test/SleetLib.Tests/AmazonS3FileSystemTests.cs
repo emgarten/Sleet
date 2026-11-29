@@ -11,6 +11,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using AwesomeAssertions;
 using Moq;
+using Newtonsoft.Json.Linq;
 using NuGet.Common;
 using NuGet.Test.Helpers;
 using Sleet;
@@ -109,6 +110,44 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task AmazonS3FileSystem_Destroy_WithTheBucketAsRootDeletesTheFeedAndSkipsNestedFeeds()
+        {
+            using (var cache = new LocalCache())
+            {
+                var client = AmazonS3TestUtility.CreateClient();
+                client.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new ListObjectsV2Response
+                    {
+                        S3Objects = new List<S3Object>
+                        {
+                            new S3Object { Key = "feed/index.json" },
+                            new S3Object { Key = "feed/sleet.settings.json" },
+                            new S3Object { Key = "feed/flatcontainer/a/index.json" },
+                            new S3Object { Key = "feed/nested/index.json" },
+                            new S3Object { Key = "feed/nested/sleet.settings.json" },
+                            new S3Object { Key = "feed/nested/flatcontainer/b/index.json" }
+                        }
+                    });
+
+                // The path is the bucket and the feed is in feedSubPath, so the feed's own files are in a sub folder of the root
+                var root = AmazonS3TestUtility.RootUri();
+                var fileSystem = new AmazonS3FileSystem(cache, root, new Uri(root, "feed/"), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.None, feedSubPath: "feed");
+                var log = new TestLogger();
+
+                var success = await fileSystem.Destroy(log, TestContext.Current.CancellationToken);
+
+                success.Should().BeTrue();
+                log.GetMessages(LogLevel.Warning).Should().Contain("Skipping https://test-bucket.s3.amazonaws.com/feed/nested/, it contains another feed.");
+                fileSystem.Files.Values.Where(e => e.HasChanges).Select(e => e.EntityUri.AbsoluteUri).Should().BeEquivalentTo(new[]
+                {
+                    "https://test-bucket.s3.amazonaws.com/feed/index.json",
+                    "https://test-bucket.s3.amazonaws.com/feed/sleet.settings.json",
+                    "https://test-bucket.s3.amazonaws.com/feed/flatcontainer/a/index.json"
+                });
+            }
+        }
+
+        [Fact]
         public async Task AmazonS3FileSystem_Validate_LogsErrorWhenBucketMissingAndCachesResult()
         {
             using (var cache = new LocalCache())
@@ -176,10 +215,13 @@ namespace SleetLib.Tests
             using (var cache = new LocalCache())
             {
                 var client = CreateClientWithMissingBucket();
+                string policy = null;
                 client.Setup(c => c.PutBucketAsync(It.IsAny<PutBucketRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketResponse());
                 client.Setup(c => c.PutPublicAccessBlockAsync(It.IsAny<PutPublicAccessBlockRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutPublicAccessBlockResponse());
                 client.Setup(c => c.PutBucketOwnershipControlsAsync(It.IsAny<PutBucketOwnershipControlsRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketOwnershipControlsResponse());
-                client.Setup(c => c.PutBucketPolicyAsync(It.IsAny<PutBucketPolicyRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketPolicyResponse());
+                client.Setup(c => c.PutBucketPolicyAsync(It.IsAny<PutBucketPolicyRequest>(), It.IsAny<CancellationToken>()))
+                    .Callback<PutBucketPolicyRequest, CancellationToken>((r, _) => policy = r.Policy)
+                    .ReturnsAsync(new PutBucketPolicyResponse());
                 client.Setup(c => c.PutBucketAclAsync(It.IsAny<PutBucketAclRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(new PutBucketAclResponse());
                 SetupLockFile(client);
                 var fileSystem = new AmazonS3FileSystem(cache, AmazonS3TestUtility.RootUri(), AmazonS3TestUtility.RootUri(), client.Object, AmazonS3TestUtility.BucketName, ServerSideEncryptionMethod.AES256, acl: S3CannedACL.PublicRead, disablePayloadSigning: true);
@@ -190,8 +232,15 @@ namespace SleetLib.Tests
                 client.Verify(c => c.PutBucketAsync(It.Is<PutBucketRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && r.UseClientRegion), It.IsAny<CancellationToken>()), Times.Once());
                 client.Verify(c => c.PutPublicAccessBlockAsync(It.Is<PutPublicAccessBlockRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && r.PublicAccessBlockConfiguration.BlockPublicAcls == false), It.IsAny<CancellationToken>()), Times.Once());
                 client.Verify(c => c.PutBucketOwnershipControlsAsync(It.Is<PutBucketOwnershipControlsRequest>(r => r.OwnershipControls.Rules[0].ObjectOwnership == ObjectOwnership.BucketOwnerPreferred), It.IsAny<CancellationToken>()), Times.Once());
-                client.Verify(c => c.PutBucketPolicyAsync(It.Is<PutBucketPolicyRequest>(r => r.Policy.Contains("arn:aws:s3:::test-bucket/*")), It.IsAny<CancellationToken>()), Times.Once());
+                client.Verify(c => c.PutBucketPolicyAsync(It.Is<PutBucketPolicyRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName), It.IsAny<CancellationToken>()), Times.Once());
                 client.Verify(c => c.PutBucketAclAsync(It.Is<PutBucketAclRequest>(r => r.ACL == S3CannedACL.PublicRead), It.IsAny<CancellationToken>()), Times.Once());
+
+                // Anyone can list the bucket, otherwise Amazon S3 returns 403 instead of 404 for a missing package and NuGet fails
+                JObject.Parse(policy)["Statement"]
+                    .Select(s => $"{s["Effect"]} {s["Principal"]} {string.Join(",", s["Action"])} {string.Join(",", s["Resource"])}")
+                    .Should().BeEquivalentTo(
+                        "Allow * s3:GetObject arn:aws:s3:::test-bucket/*",
+                        "Allow * s3:ListBucket arn:aws:s3:::test-bucket");
                 client.Verify(c => c.PutObjectAsync(It.Is<PutObjectRequest>(r => r.Key == AmazonS3FileSystemLock.LockFile && r.ServerSideEncryptionMethod == ServerSideEncryptionMethod.AES256 && r.DisablePayloadSigning == true), It.IsAny<CancellationToken>()), Times.Once());
                 client.Verify(c => c.DeleteObjectAsync(It.Is<DeleteObjectRequest>(r => r.BucketName == AmazonS3TestUtility.BucketName && r.Key == AmazonS3FileSystemLock.LockFile && r.IfMatch == LockETag), It.IsAny<CancellationToken>()), Times.Once());
             }
@@ -290,7 +339,7 @@ namespace SleetLib.Tests
 
             VerifyAccessSettingsNotChanged(client);
             client.Verify(c => c.PutObjectAsync(It.Is<PutObjectRequest>(r => r.Key == AmazonS3FileSystemLock.LockFile), It.IsAny<CancellationToken>()), Times.Once());
-            log.GetMessages().Should().Contain($"Sleet didn't change its access settings. For a public feed, allow public read access to the bucket. {errorCode}:");
+            log.GetMessages().Should().Contain($"Sleet didn't change its access settings. For a public feed, allow public read and list access to the bucket. {errorCode}:");
             (await fileSystem.HasBucket(log, TestContext.Current.CancellationToken)).Should().BeTrue();
         }
 

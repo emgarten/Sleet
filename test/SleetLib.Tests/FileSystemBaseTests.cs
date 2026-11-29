@@ -3,6 +3,7 @@ using System.IO;
 using AwesomeAssertions;
 using NuGet.Test.Helpers;
 using Sleet;
+using Sleet.Test.Common;
 using Xunit;
 
 namespace SleetLib.Tests
@@ -41,6 +42,40 @@ namespace SleetLib.Tests
 
                 file.RootPath.AbsoluteUri.Should().Be(rootPath.AbsoluteUri);
                 file.EntityUri.AbsoluteUri.Should().Be("https://example/feed/path/index.json");
+            }
+        }
+
+        [Fact]
+        public void Get_WithRootPathAndThenBaseUriPath_ReturnsTheSameFile()
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache(Path.Combine(target.Root, "cache")))
+            {
+                var root = UriUtility.CreateUri(Path.Combine(target.Root, "feed"), ensureTrailingSlash: true);
+                var fileSystem = new PhysicalFileSystem(cache, root, new Uri("https://example/feed/"));
+
+                var fromRoot = fileSystem.Get(UriUtility.GetPath(root, "path/index.json"));
+                var fromBaseUri = fileSystem.Get(new Uri("https://example/feed/path/index.json"));
+
+                fromBaseUri.Should().BeSameAs(fromRoot);
+                fileSystem.Files.Should().ContainSingle();
+            }
+        }
+
+        [WindowsFact]
+        public void Get_WithRootPathAndThenDifferentCaseRootPath_ReturnsTheSameFile()
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache(Path.Combine(target.Root, "cache")))
+            {
+                var root = UriUtility.CreateUri(Path.Combine(target.Root, "feed"), ensureTrailingSlash: true);
+                var fileSystem = new PhysicalFileSystem(cache, root, new Uri("https://example/feed/"));
+
+                var file = fileSystem.Get(UriUtility.GetPath(root, "path/index.json"));
+
+                // Windows file URIs are equal when only their case differs.
+                var differentCaseRoot = new Uri(root.AbsoluteUri.ToUpperInvariant());
+                fileSystem.Get(UriUtility.GetPath(differentCaseRoot, "path/index.json")).Should().BeSameAs(file);
             }
         }
 

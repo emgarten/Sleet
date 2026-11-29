@@ -50,7 +50,7 @@ Unable to find source. Verify that the --source parameter is correct and that sl
 
 No source has the name passed to `--source`. Names aren't case-sensitive. Check that Sleet reads the settings file you expect: a `sleet.json` in a parent folder is used before a `.netconfig` in the current folder.
 
-If the settings come from environment variables, the source name is `envirnoment_feed`, with that spelling. See [feed variables](environment-variables.md#feed-variables).
+If the settings come from environment variables, the source name is `environment_feed`. See [feed variables](environment-variables.md#feed-variables).
 
 ### No sources in the settings file
 
@@ -74,7 +74,6 @@ A local feed defined with environment variables needs an absolute `SLEET_FEED_PA
 | --- | --- |
 | `No valid combination of account information found.` | A connection string that isn't in double quotes. `;` starts a comment in `.netconfig`, so the value gets cut off. |
 | `Missing path for account.` | A Windows path with single backslashes. Use `/` or `\\`. |
-| `Can not add property ... Property with the same name already exists on object.` | The same property of a source is set in two `.netconfig` files. |
 
 See [.netconfig](client-settings.md#netconfig).
 
@@ -91,10 +90,10 @@ The feed was created with a different `baseURI` or `path`. If you changed the se
 ### Feed uses an older version of Sleet
 
 ```text
-https://myaccount.blob.core.windows.net/feed/ uses an older version of Sleet: 2.1.0. Upgrade the feed to 7.2.0 by running 'Sleet recreate' against this feed.
+https://myaccount.blob.core.windows.net/feed/ uses an older version of Sleet: 2.1.0. Upgrade the feed to 8.0.0 by running 'sleet recreate' against this feed.
 ```
 
-Feeds made by Sleet versions older than 2.2.0 must be rebuilt. `recreate` runs the same check, so use `sleet recreate --force`. See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
+Feeds made by Sleet versions older than 2.2.0 must be rebuilt. Run `sleet recreate` against the feed. See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
 
 ### Feed requires a newer version of Sleet
 
@@ -107,10 +106,18 @@ A newer version of Sleet changed the feed. The error can also say `requires Slee
 ### Feed is missing Sleet files
 
 ```text
-https://myaccount.blob.core.windows.net/feed/ is missing sleet files. Use 'sleet.exe init' to create a new feed.
+https://myaccount.blob.core.windows.net/feed/ is missing sleet files. Use 'sleet init' to create a new feed.
 ```
 
 The storage exists, but there's no `index.json` at the feed root. Only `push` and `init` set up a new feed. If the feed should already exist, check `path` and `feedSubPath`, since they may point to the wrong folder.
+
+### Feed is already initialized
+
+```text
+https://myaccount.blob.core.windows.net/feed/ is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate --set catalogenabled:true'.
+```
+
+`init` ran on a feed that already exists, with settings that the feed doesn't have, and didn't change the feed. To change the settings, run the command from the message. To keep the feed's current settings, remove those settings from the `init` command. See [settings and init](feed-settings.md#settings-and-init).
 
 ### Unable to use feed
 
@@ -119,6 +126,14 @@ Unable to use feed. Create the appropriate feed folder/container/bucket to conti
 ```
 
 The folder, container, or bucket doesn't exist. The line before the error shows which one. Only `push` and `init` create it. Check the name in the settings, or run `sleet init`.
+
+### Unable to create an Azure container
+
+```text
+Unable to create container https://myaccount.blob.core.windows.net/feed, the storage account doesn't allow anonymous access (PublicAccessNotPermitted). Sleet creates containers with anonymous read access so that NuGet can read the feed. Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private. Sleet doesn't change the access level of an existing container. See: https://github.com/emgarten/Sleet/blob/main/doc/feed-type-azure.md#allow-anonymous-read-access
+```
+
+`push` and `init` create the container when it doesn't exist. Storage accounts created since November 2023 don't allow anonymous access by default. To allow it, see [allow anonymous read access](feed-type-azure.md#allow-anonymous-read-access). To keep the feed private, see [keep the storage private](private-feeds.md#keep-the-storage-private).
 
 ### Feed sub path mismatch
 
@@ -192,8 +207,6 @@ Two commands may have changed the feed at once. Run [validate](commands.md#valid
 Something went wrong when recreating the feed. Feed validation has failed.
 ```
 
-On a local feed with a `baseURI` that's different from `path`, `recreate` always fails with this error. Use [rebuild a local feed without recreate](backup-migration.md#rebuild-a-local-feed-without-recreate) instead.
-
 When `recreate` fails after it has downloaded the packages, it keeps them and prints the folder:
 
 ```text
@@ -229,7 +242,7 @@ With `--force`, `recreate` doesn't stop for these problems. It deletes the `.nup
 
 If you copy packages out of the feed to keep them, don't pass that folder to `--nupkg-path`, because `recreate` deletes that folder when it succeeds.
 
-If the listed `.nupkg` files belong to another feed in a sub folder of the same container or bucket, `recreate` would delete that feed too. See [what feeds in the same container or bucket share](multiple-feeds.md#what-feeds-in-the-same-container-or-bucket-share).
+`recreate` keeps other feeds in sub folders of the feed and doesn't list their `.nupkg` files. If the listed files are in a sub folder that holds another feed, that feed is missing its `index.json` or `sleet.settings.json`, so `recreate` would delete it. See [destroy](commands.md#destroy).
 
 ## NuGet can't read the feed
 
@@ -260,8 +273,8 @@ NuGet couldn't get `index.json`. Common causes:
 
 NuGet treats `401` and `403` responses as a sign-in problem. Restore fails, and Visual Studio asks for a user name and password.
 
-- **Public S3 feed**: without `s3:ListBucket`, S3 returns `403` instead of `404` for files that don't exist. NuGet checks every source for every package, so this breaks restores of packages that aren't on the Sleet feed. See [fix 403 responses for missing packages](feed-type-s3.md#fix-403-responses-for-missing-packages).
-- **CloudFront in front of a private bucket**: CloudFront passes on the same `403` for missing files. See [convert origin 403 responses](private-feed-s3.md#convert-origin-403-responses).
+- **Public S3 feed**: without `s3:ListBucket`, S3 returns `403` instead of `404` for files that don't exist. NuGet checks every source for every package, so this breaks restores of packages that aren't on the Sleet feed, with `NU1301`. Buckets that Sleet 8.0.0 or later creates allow `s3:ListBucket`. For other buckets, see [fix 403 responses for missing packages](feed-type-s3.md#fix-403-responses-for-missing-packages).
+- **CloudFront in front of a private bucket**: CloudFront passes on the same `403` for missing files, unless the bucket policy also gives the distribution `s3:ListBucket`. See [update the S3 bucket policy](private-feed-s3.md#update-the-s3-bucket-policy). If you can't add it, see [convert origin 403 responses](private-feed-s3.md#convert-origin-403-responses).
 - **Feed behind a proxy that asks for a password**: NuGet needs credentials for the source. See [sources that need credentials](consume-feed.md#sources-that-need-credentials).
 
 NuGet can't sign in to Azure Storage or Amazon S3 itself. See [private feeds](private-feeds.md).

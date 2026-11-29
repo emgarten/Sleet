@@ -105,7 +105,8 @@ Create a feed on Azure Storage in three steps:
 # 1. Generate a config file
 sleet create-config --azure
 
-# 2. Edit sleet.json with your storage account URL and credentials
+# 2. Set container and path in sleet.json, then sign in with Entra ID
+az login
 
 # 3. Push packages (the feed is created automatically on first push)
 sleet push mypackage.1.0.0.nupkg

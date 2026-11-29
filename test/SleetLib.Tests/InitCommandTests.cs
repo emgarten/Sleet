@@ -130,27 +130,57 @@ namespace SleetLib.Tests
         }
 
         [Fact]
-        public async Task GivenInitOnInitializedFeedVerifyCommandSucceedsWithoutDuplicatingResources()
+        public async Task GivenInitOnAnInitializedFeedVerifyTheFeedIsUnchanged()
         {
             using (var target = new TestFolder())
             using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            using (var cache3 = new LocalCache())
             {
                 var log = new TestLogger();
-                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
                 var settings = new LocalSettings();
+                var token = TestContext.Current.CancellationToken;
+                var setSettings = new[] { "externalsearch:https://example.org/search/query" };
 
-                await InitCommand.RunAsync(settings, fileSystem, log);
-                var rootFile = fileSystem.Get("index.json");
-                var before = await rootFile.GetJson(log, TestContext.Current.CancellationToken);
-                var beforeCount = before["resources"].Count();
+                await InitCommand.RunAsync(settings, new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root)), enableCatalog: true, setSettings, log, token);
+                var indexJson = File.ReadAllText(Path.Combine(target.Root, "index.json"));
+                var settingsJson = File.ReadAllText(Path.Combine(target.Root, "sleet.settings.json"));
 
-                // InitCommand's "already initialized" check compares a DeepClone with JToken.Equals, which is
-                // reference equality for JObject, so re-running init rewrites the feed instead of throwing.
-                var success = await InitCommand.RunAsync(settings, fileSystem, log);
-                var after = await rootFile.GetJson(log, TestContext.Current.CancellationToken);
+                // Running init again with the same options, or with none, keeps the catalog and external search
+                var sameOptions = await InitCommand.RunAsync(settings, new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root)), enableCatalog: true, setSettings, log, token);
+                var noOptions = await InitCommand.RunAsync(settings, new PhysicalFileSystem(cache3, UriUtility.CreateUri(target.Root)), log);
 
-                success.Should().BeTrue();
-                after["resources"].Count().Should().Be(beforeCount);
+                sameOptions.Should().BeTrue();
+                noOptions.Should().BeTrue();
+                log.GetMessages().Should().Contain("is already initialized. No changes were made.");
+                File.ReadAllText(Path.Combine(target.Root, "index.json")).Should().Be(indexJson);
+                File.ReadAllText(Path.Combine(target.Root, "sleet.settings.json")).Should().Be(settingsJson);
+            }
+        }
+
+        [Fact]
+        public async Task GivenInitWithDifferentSettingsOnAnInitializedFeedVerifyItFailsWithoutChanges()
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var token = TestContext.Current.CancellationToken;
+
+                await InitCommand.RunAsync(settings, new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root)), log);
+                var indexJson = File.ReadAllText(Path.Combine(target.Root, "index.json"));
+                var settingsJson = File.ReadAllText(Path.Combine(target.Root, "sleet.settings.json"));
+
+                var success = await InitCommand.RunAsync(settings, new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root)), enableCatalog: true, new[] { "catalogpagesize:10" }, log, token);
+
+                success.Should().BeFalse();
+                var errors = log.GetMessages(NuGet.Common.LogLevel.Error);
+                errors.Should().Contain("is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate --set catalogenabled:true --set catalogpagesize:10'.");
+                File.ReadAllText(Path.Combine(target.Root, "index.json")).Should().Be(indexJson);
+                File.ReadAllText(Path.Combine(target.Root, "sleet.settings.json")).Should().Be(settingsJson);
+                File.Exists(Path.Combine(target.Root, "catalog", "index.json")).Should().BeFalse();
             }
         }
 

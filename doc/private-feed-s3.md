@@ -29,6 +29,25 @@ aws s3api create-bucket \
   --create-bucket-configuration LocationConstraint=us-west-2
 ```
 
+### Make a public bucket private
+
+A bucket that Sleet created is public. To make it private, turn S3 Block Public Access back on and delete the public bucket policy:
+
+```bash
+aws s3api put-public-access-block \
+  --bucket sleet-private-feed \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+aws s3api delete-bucket-policy \
+  --bucket sleet-private-feed
+```
+
+`delete-bucket-policy` deletes the whole policy. If you added your own statements to it, use `put-bucket-policy` with only those statements instead.
+
+If the Sleet source sets `acl` to a public ACL such as `public-read`, remove it. S3 now rejects uploads that set one. The bucket and the files that Sleet uploaded keep the public ACL. Block Public Access only ignores it, so leave Block Public Access on.
+
+NuGet clients that use the S3 URL stop working. If the feed already has packages, run `sleet recreate` instead of `sleet init` when you [create the Sleet feed](#create-the-sleet-feed), so that the feed uses the CloudFront URL. `recreate` deletes every file under the feed root, which is the whole bucket unless the source sets `feedSubPath`, and then pushes back only the packages. It keeps [other feeds in sub folders](commands.md#destroy), but copy any other files somewhere else first. See [change baseURI or path in place](backup-migration.md#change-baseuri-or-path-in-place).
+
 ## Create a CloudFront distribution
 
 Create a CloudFront distribution using the AWS console.
@@ -40,6 +59,7 @@ Create a CloudFront distribution using the AWS console.
 1. Under `Viewer protocol policy`, select `HTTPS only` so clients do not send credentials over HTTP.
 1. Choose `CachingDisabled` under `Cache key and origin requests`. Read [CDN and caching](cdn-caching.md) before you turn on caching for a feed.
 1. Set `Restrict viewer access` to `No`.
+1. Set `Default root object` to `index.html`, so the root URL opens the [package gallery](gallery.md) instead of a list of the files in the bucket.
 
 <a href="images/private-feed-s3-cloudfront-create.png"><img src="images/private-feed-s3-cloudfront-create.png" alt="create cloudfront" width="800"/></a>
 

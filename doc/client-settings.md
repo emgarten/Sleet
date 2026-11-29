@@ -33,7 +33,7 @@ A `sleet.json` file has a list of sources, plus optional global and proxy settin
 }
 ```
 
-Files made by `create-config` also have `username` and `useremail` properties. Sleet doesn't use them, so you can remove them.
+Files made by `create-config` before Sleet 8.0 also have `username` and `useremail` properties. Sleet doesn't use them, so you can remove them.
 
 Property names aren't case-sensitive.
 
@@ -58,7 +58,7 @@ The format has a few rules to watch for:
 - `;` and `#` start a comment. Put values that contain them, such as connection strings, in double quotes.
 - `\` starts an escape sequence. Write Windows paths with `/` or `\\`, for example `C:/feeds/main` or `C:\\feeds\\main`.
 - A property with no value means `true`. Otherwise, write `true` or `false`.
-- Use an absolute `path` for local feeds. A relative path starts from the current folder, not from the folder that holds `.netconfig`.
+- A relative `path` for a local feed starts from the folder of the file that sets it.
 
 ### Where Sleet looks for .netconfig
 
@@ -70,7 +70,9 @@ Sleet reads every `.netconfig` file it finds, in this order:
 
 This lets you define a feed once in your user profile and use it from any folder.
 
-You can't set the same property of the same source in two files. If you do, Sleet fails with `Can not add property ... Property with the same name already exists on object.` You can split one source across files, though. For example, keep the source in `.netconfig` in source control, and put its secret in `.netconfig.user`, which most `.gitignore` files already exclude:
+If more than one file sets the same property, the file that comes first in this order wins. So `.netconfig.user` overrides `.netconfig`, and a file in the current folder overrides one in a parent folder. If a file sets a property more than once, the first value wins.
+
+You can also split one source across files. For example, keep the source in `.netconfig` in source control, and put its secret in `.netconfig.user`, which most `.gitignore` files already exclude:
 
 ```ini
 # .netconfig

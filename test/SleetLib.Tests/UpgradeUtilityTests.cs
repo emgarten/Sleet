@@ -94,7 +94,7 @@ namespace SleetLib.Tests
                 }
 
                 ex.Should().NotBeNull();
-                ex.Message.Should().Contain("Sleet recreate");
+                ex.Message.Should().Contain("'sleet recreate'");
             }
         }
 
@@ -323,7 +323,33 @@ namespace SleetLib.Tests
                 }
 
                 ex.Should().NotBeNull();
-                ex.Message.Should().Contain("by running 'Sleet recreate' against this feed.");
+                ex.Message.Should().Contain("by running 'sleet recreate' against this feed.");
+            }
+        }
+
+        [Fact]
+        public async Task UpgradeUtility_GivenAllowOlderFeedVerifyAFeedNeedingANewerClientFailsAsync()
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            using (var cache2 = new LocalCache())
+            {
+                var log = new TestLogger();
+                var settings = new LocalSettings();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+
+                await InitCommand.RunAsync(settings, fileSystem, log);
+
+                // The older capability comes first, the unknown one still needs a newer client.
+                var indexJsonPath = Path.Combine(target.Root, "index.json");
+                var json = JObject.Parse(File.ReadAllText(indexJsonPath));
+                json["sleet:capabilities"] = "schema:0.1.0 newfeature:1.0.0";
+                File.WriteAllText(indexJsonPath, json.ToString());
+
+                var fileSystem2 = new PhysicalFileSystem(cache2, UriUtility.CreateUri(target.Root));
+                Func<Task> action = async () => await UpgradeUtility.EnsureCompatibility(fileSystem2, allowOlderFeed: true, log: log, token: TestContext.Current.CancellationToken);
+
+                await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("*requires a newer version of Sleet. Upgrade your Sleet client to work with this feed.");
             }
         }
 

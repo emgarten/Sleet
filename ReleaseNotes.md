@@ -15,6 +15,13 @@
   * Sleet does not overwrite an existing `index.html`, so a custom page can be used instead
   * Disable with `sleet recreate --set galleryenabled:false`, or create a new feed without it with `sleet init --set galleryenabled:false`. See [gallery docs](doc/gallery.md)
 * Added `--set key:value` to `sleet init` and `sleet recreate` to choose [feed settings](doc/feed-settings.md) when a feed is created or rebuilt. Can be repeated, and checks keys and values before changing the feed
+* `sleet feed-settings --set` now only accepts the feed setting keys that Sleet uses, and checks their values, like `init` and `recreate`. Before, a misspelled key was saved and had no effect. `--unset` still removes any key [Issue](https://github.com/emgarten/Sleet/issues/260)
+* `sleet feed-settings` only says to run `sleet recreate` when a change needs it, such as turning the catalog or gallery on or off, and names those settings [Issue](https://github.com/emgarten/Sleet/issues/267)
+* `sleet init` no longer changes a feed that already exists. Before, it turned the catalog off and pointed search back to the static search files [Issue](https://github.com/emgarten/Sleet/issues/251)
+  * With no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds
+  * With other settings it fails without changing the feed, and prints the `sleet recreate --set` command that changes them
+* `sleet destroy` and `sleet recreate` keep other feeds in sub folders of the feed. Before, they deleted them, for example the feeds in sub folders of a container or bucket that has a feed at its root [Issue](https://github.com/emgarten/Sleet/issues/256)
+  * A sub folder is another feed when it has both `index.json` and `sleet.settings.json`. Sleet logs a warning for each one it skips
 * A `badgesenabled` feed setting value other than `true` or `false` now leaves badges off instead of turning them on
 * Removed net8.0 and net9.0 support because .NET 8 and 9 are out of support. Sleet and SleetLib now need .NET 10 or later
 * Updated NuGet.* packages to 8.0.0
@@ -32,6 +39,9 @@
 * `sleet recreate` checks the feed before it changes anything, and lists every problem it finds with a fix for each. Use `--force` to recreate the feed anyway
   * Stops if the feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example when that file is missing. Before, `recreate` deleted those packages without backing them up
   * With `--force`, recreates a feed whose `sleet.settings.json` or `sleet.packageindex.json` can't be read. Before, it failed on these files. The new feed uses the default settings if `sleet.settings.json` can't be read, and `recreate` deletes all packages if `sleet.packageindex.json` can't be read
+* `sleet recreate` upgrades feeds made by Sleet versions older than 2.2.0. Before, it needed `--force` for these feeds, even though their error message said to run `sleet recreate` [Issue](https://github.com/emgarten/Sleet/issues/259)
+* Fixed `sleet recreate` leaving a local feed without its packages when the feed's `baseURI` is different from its `path` [Issue](https://github.com/emgarten/Sleet/issues/257)
+  * `sleet destroy` and `sleet recreate` no longer log `Failed to upload` retry warnings on Azure feeds that set `baseURI`
 * Added a `provider` setting for `s3` feeds hosted on S3 compatible storage
   * `aws` (default), `r2` for Cloudflare R2, `gcs` for Google Cloud Storage, and `self-hosted` for S3 servers you run yourself, such as MinIO and RustFS
   * `sleet create-config --provider <name>` creates a config template for the service
@@ -47,6 +57,9 @@
 * Fixed `sleet init` failing when the S3 bucket doesn't exist
 * Sleet no longer makes an S3 bucket public when it detects that something else created the bucket while Sleet was creating it, or when the bucket already contains files. Sleet logs a warning and leaves the bucket's access settings unchanged
   * If another AWS account owns the bucket name, Sleet fails with an error instead of trying to change the bucket's settings
+* The public bucket policy that Sleet adds when it creates an S3 bucket now also lets anyone list the bucket, so Amazon S3 returns 404 instead of 403 for packages that aren't on the feed. The 403 made restore fail and Visual Studio ask for credentials [Issue](https://github.com/emgarten/Sleet/issues/250)
+  * Existing buckets don't change. To fix one, see [fix 403 responses for missing packages](doc/feed-type-s3.md#fix-403-responses-for-missing-packages)
+  * Use buckets that Sleet creates only for public feeds. To keep a bucket private, create it yourself before the first push. See [keep the bucket private with CloudFront](doc/feed-type-s3.md#keep-the-bucket-private-with-cloudfront)
 * S3 feeds check that the bucket exists with `HeadBucket` instead of `GetBucketAcl`, which isn't supported by all S3 compatible services
 * Creating a bucket on S3 compatible storage skips the Amazon S3 public access block and object ownership settings if the service does not support them
 * S3 feeds retry creating or deleting a bucket when the service responds with `429 Too Many Requests`. Cloud Storage allows a project about one bucket create or delete every 2 seconds
@@ -60,13 +73,19 @@
   * `--older-than <minutes>` only removes the lock if it's older, for example to clean up after canceled CI jobs
   * While it waits for a lock, Sleet shows how long ago the lock was taken, and the `sleet unlock` command that removes it
 * Fixed Sleet showing the "Waiting to obtain feed lock" message on every attempt after it waited 5 minutes. It now shows the message every 5 minutes
-* Renamed `createconfig` to `create-config` so all commands use dashes
+* Creating an Azure container on a storage account that doesn't allow anonymous access now fails with an error that explains how to fix it, instead of `PublicAccessNotPermitted` [Issue](https://github.com/emgarten/Sleet/issues/264)* Renamed `createconfig` to `create-config` so all commands use dashes
   * `createconfig` still works but is no longer shown in help
+* `sleet create-config --azure` creates a template that signs in with Microsoft Entra ID, with a `path` instead of a placeholder `connectionString` [Issue](https://github.com/emgarten/Sleet/issues/266)
+* `sleet create-config` no longer writes the unused `username` and `useremail` properties, and Sleet no longer reads them [Issue](https://github.com/emgarten/Sleet/issues/261)
+* The feed that Sleet creates from `SLEET_FEED_` [environment variables](doc/environment-variables.md) is now named `environment_feed`. `--source` still accepts the old misspelled name `envirnoment_feed` [Issue](https://github.com/emgarten/Sleet/issues/263)
+* Updated error messages that linked to the AWS SDK for .NET v2 credentials docs [Issue](https://github.com/emgarten/Sleet/issues/262), or told you to run `sleet.exe init` [Issue](https://github.com/emgarten/Sleet/issues/265)
 * Renamed the `download` option `--output-path` to `--output`
   * `--output-path` still works but is no longer shown in help
 * Fixed `sleet download` and `sleet recreate` writing packages outside of the output folder when the feed index has an invalid package id. Packages with an invalid id now fail to download
 * Added `-o` as a short form of `create-config --output`
 * Added `-?` as an alias for `--help`
+* Fixed a relative `path` in a `.netconfig` file being resolved from the current folder instead of from the folder of the file that sets it [Issue](https://github.com/emgarten/Sleet/issues/258)
+* Fixed Sleet failing with `Can not add property` when a source property is set more than once in `.netconfig` files, such as in a parent folder and in the current folder. Sleet uses the value from the first file in the [lookup order](doc/client-settings.md#where-sleet-looks-for-netconfig), and the first value in that file [Issue](https://github.com/emgarten/Sleet/issues/254)
 
 ## 7.2.0
 * Added `--verbosity <level>` (`-V`) option to control console output

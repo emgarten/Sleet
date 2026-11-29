@@ -62,7 +62,7 @@ sleet create-config [--azure | --s3 | --local] [--provider <name>] [--output <pa
 
 The template contains one source. If you pass more than one type option, only one is used. If you pass none, the template has an empty `type` for you to fill in. The command fails if the output file already exists.
 
-The Azure template contains a `connectionString` placeholder. The recommended setup uses `path` with Microsoft Entra ID instead, see [Azure authentication](auth-azure.md).
+The Azure template uses `path`, so Sleet signs in with Microsoft Entra ID. See [Azure authentication](auth-azure.md).
 
 ```bash
 sleet create-config --azure
@@ -89,8 +89,7 @@ You don't need to run `init` for most feeds, because `push` creates and initiali
 
 `init` creates the container, bucket, or folder if it doesn't exist.
 
-> [!WARNING]
-> Don't run `init` on a feed that already exists. Current versions of Sleet don't stop you, and `init` resets parts of the feed: it turns the catalog off unless you pass `--with-catalog` or `--set catalogenabled:true`, and it points search back to the static search files even if [external search](external-search.md) is set, unless you pass `--set externalsearch:<url>`. Packages aren't removed. To change settings on an existing feed, use [feed-settings](#feed-settings).
+`init` doesn't change a feed that already exists. If you pass no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds, so scripts can run it every time. If you pass a setting that the feed doesn't have, it fails without changing the feed, and prints the [recreate](#recreate) command that changes the setting. See [settings and init](feed-settings.md#settings-and-init).
 
 ```bash
 sleet init --source feed --with-catalog
@@ -220,7 +219,9 @@ sleet destroy [options]
 Only the [common options](#common-options) are supported.
 
 > [!WARNING]
-> `destroy` deletes every file under the feed root, not only the files Sleet created. If the feed doesn't use `feedSubPath`, that is every file in the Azure container or S3 bucket, including other feeds that use a sub path in the same container or bucket. For a local feed it also deletes every subfolder. Run [download](#download) first if you might need the packages.
+> `destroy` deletes every file under the feed root, not only the files Sleet created. If the feed doesn't use `feedSubPath`, that is every file in the Azure container or S3 bucket. For a local feed it also deletes every subfolder. Run [download](#download) first if you might need the packages.
+
+`destroy` keeps other feeds in sub folders of the feed, such as feeds that use a sub path in the same container or bucket. A sub folder is another feed when it has both an `index.json` and a `sleet.settings.json` file. For each one, `destroy` logs `Skipping {folder}, it contains another feed.` A damaged feed that is missing one of these files is deleted.
 
 ## recreate
 
@@ -233,7 +234,7 @@ sleet recreate [options]
 | Option | Description |
 | --- | --- |
 | `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. Use a new or empty folder, because every package in it is pushed to the new feed. The folder is deleted when the command succeeds, and kept as a backup if the command fails after the packages are downloaded. See [recreate safety](backup-migration.md#recreate-safety). |
-| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to [upgrade very old feeds](backup-migration.md#upgrade-older-feeds), to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
+| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
 | `--set` | Change a [feed setting](feed-settings.md) on the recreated feed, in the form `{key}:{value}`. Can be repeated. The packages already on the feed are pushed with the new settings. |
 
 The [common options](#common-options) are also supported.
@@ -241,9 +242,6 @@ The [common options](#common-options) are also supported.
 `recreate` has the same scope as [destroy](#destroy). Use `--nupkg-path` for large feeds so you know where the backup is if the command fails.
 
 `--set` checks every value the same way as [init](#init), before `recreate` downloads or deletes anything. It can't remove a setting. Remove it with [feed-settings](#feed-settings) `--unset` first.
-
-> [!WARNING]
-> `recreate` doesn't work on a local feed whose `baseURI` is different from its `path`, which is the usual setup when a web server hosts the folder. The command fails with `Feed validation has failed` and leaves the feed without its packages. The downloaded packages are kept, and the error shows where. Rebuild these feeds with the steps in [rebuild a local feed without recreate](backup-migration.md#rebuild-a-local-feed-without-recreate) instead.
 
 ```bash
 sleet recreate --source feed --nupkg-path ./backup
@@ -289,8 +287,8 @@ sleet feed-settings [--get <key>] [--get-all] [--set <key>:<value>] [--unset <ke
 | --- | --- |
 | `--get` | Show a setting. Can be repeated. |
 | `--get-all` | Show all settings. |
-| `--set` | Add or change a setting, in the form `key:value`. Can be repeated. |
-| `--unset` | Remove a setting. Can be repeated. |
+| `--set` | Add or change a setting, in the form `key:value`. The key must be one of the [feed settings](feed-settings.md#settings). Can be repeated. |
+| `--unset` | Remove a setting. Takes any key, including one that Sleet doesn't use. Can be repeated. |
 | `--unset-all` | Remove all settings. |
 
 The [common options](#common-options) are also supported. You can't combine a get option with a set or unset option in the same command.
@@ -303,7 +301,7 @@ sleet feed-settings --get-all
 sleet feed-settings --set badgesenabled:true
 ```
 
-The command always ends with the message `Run 'recreate' to rebuild the feed with the new settings.` You only need to run `recreate` for settings that must be applied to packages already on the feed. [Feed settings](feed-settings.md) says which settings those are. To change those settings and rebuild in one step, use [recreate](#recreate) `--set` instead.
+If a `--set` key or value is wrong, the command stops without changing the feed. When a change only takes effect after `recreate`, such as turning on the catalog, the command ends with `Run 'recreate' to rebuild the feed with the new settings:` and the keys that need it. [Feed settings](feed-settings.md#settings) says when each setting takes effect. To change those settings and rebuild in one step, use [recreate](#recreate) `--set` instead.
 
 ## retention settings
 

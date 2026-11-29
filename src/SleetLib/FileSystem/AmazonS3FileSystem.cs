@@ -230,7 +230,7 @@ namespace Sleet
             {
                 // Something else created the bucket, or the SDK retried a request that created it. Amazon S3 in us-east-1 and
                 // some S3 compatible services return success instead, which can't be told apart from a new bucket.
-                log.LogWarning($"Bucket {_bucketName} was created after Sleet checked for it, so Sleet didn't change its access settings. For a public feed, allow public read access to the bucket. {ex.ErrorCode}: {ex.Message}");
+                log.LogWarning($"Bucket {_bucketName} was created after Sleet checked for it, so Sleet didn't change its access settings. For a public feed, allow public read and list access to the bucket. {ex.ErrorCode}: {ex.Message}");
                 return false;
             }
         }
@@ -246,11 +246,11 @@ namespace Sleet
             {
                 // A bucket that Sleet created is empty. Amazon S3 can report a bucket that was just created as missing, and in
                 // us-east-1 it returns success when the bucket already exists, the same as some S3 compatible services.
-                log.LogWarning($"Bucket {_bucketName} already contains files, so Sleet didn't create it and didn't change its access settings. For a public feed, allow public read access to the bucket.");
+                log.LogWarning($"Bucket {_bucketName} already contains files, so Sleet didn't create it and didn't change its access settings. For a public feed, allow public read and list access to the bucket.");
             }
             else
             {
-                log.LogInformation($"Adding policy for public read access to bucket: {_bucketName}");
+                log.LogInformation($"Adding policy for public read and list access to bucket: {_bucketName}");
 
                 // As of 2023-04 additional settings are needed to allow a public policy
                 // https://stackoverflow.com/questions/39085360/why-is-uploading-a-file-to-s3-via-the-c-sharp-aws-sdk-giving-a-permission-denied
@@ -517,6 +517,8 @@ namespace Sleet
         private static JObject GetReadOnlyPolicy(string bucketName)
         {
             // Grant read-only access based on https://aws.amazon.com/premiumsupport/knowledge-center/read-access-objects-s3-bucket/
+            // Without s3:ListBucket Amazon S3 returns 403 instead of 404 for missing files, and NuGet fails on a 403 from
+            // any source when it looks for a package. This also makes the list of files in the bucket public.
             return new JObject(
                 new JProperty("Version", "2012-10-17"),
                 new JProperty("Statement",
@@ -527,6 +529,13 @@ namespace Sleet
                             new JProperty("Principal", "*"),
                             new JProperty("Action", new JArray("s3:GetObject")),
                             new JProperty("Resource", new JArray($"arn:aws:s3:::{bucketName}/*"))
+                        ),
+                        new JObject(
+                            new JProperty("Sid", "AllowPublicList"),
+                            new JProperty("Effect", "Allow"),
+                            new JProperty("Principal", "*"),
+                            new JProperty("Action", new JArray("s3:ListBucket")),
+                            new JProperty("Resource", new JArray($"arn:aws:s3:::{bucketName}"))
                         ))));
         }
     }

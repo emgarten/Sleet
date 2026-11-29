@@ -58,6 +58,71 @@ namespace Sleet.Azure.Tests
         }
 
         [AzureFact]
+        public async Task SubFeed_DestroyFeedInContainerRootVerifySubFeedIsKept()
+        {
+            using (var packagesFolder = new TestFolder())
+            await using (var testContext = new AzureTestContext())
+            {
+                // The first feed is in the root of the container and the second feed is in a sub folder of it
+                var subFeedName = "testSubFeed";
+                var root = UriUtility.GetPath(testContext.Uri, subFeedName);
+                var subFeedFileSystem = new AzureFileSystem(testContext.LocalCache, root, root, testContext.StorageAccount, testContext.ContainerName, feedSubPath: subFeedName);
+
+                await testContext.InitAsync();
+
+                var testPackage = new TestNupkg("packageA", "1.0.0");
+                var zipFile = testPackage.Save(packagesFolder.Root);
+
+                var result = await InitCommand.RunAsync(testContext.LocalSettings,
+                    testContext.FileSystem,
+                    enableCatalog: true,
+                    log: testContext.Logger,
+                    token: CancellationToken.None);
+
+                result &= await InitCommand.RunAsync(testContext.LocalSettings,
+                    subFeedFileSystem,
+                    enableCatalog: true,
+                    log: testContext.Logger,
+                    token: CancellationToken.None);
+
+                result &= await PushCommand.RunAsync(testContext.LocalSettings,
+                    testContext.FileSystem,
+                    new List<string>() { zipFile.FullName },
+                    force: false,
+                    skipExisting: false,
+                    log: testContext.Logger);
+
+                result &= await PushCommand.RunAsync(testContext.LocalSettings,
+                    subFeedFileSystem,
+                    new List<string>() { zipFile.FullName },
+                    force: false,
+                    skipExisting: false,
+                    log: testContext.Logger);
+
+                // Destroy the feed in the root of the container
+                result &= await DestroyCommand.RunAsync(testContext.LocalSettings,
+                    testContext.FileSystem,
+                    testContext.Logger);
+
+                // Validate the sub feed
+                result &= await ValidateCommand.RunAsync(testContext.LocalSettings,
+                    subFeedFileSystem,
+                    testContext.Logger);
+
+                result.Should().BeTrue();
+
+                // Only the sub feed and the lock blob of the destroyed feed are left
+                var files = await GetFiles(testContext.Container);
+                files.Where(e => e.AbsoluteUri.StartsWith(subFeedFileSystem.Root.AbsoluteUri, StringComparison.Ordinal)).Should().NotBeEmpty();
+                files.Where(e => !e.AbsoluteUri.StartsWith(subFeedFileSystem.Root.AbsoluteUri, StringComparison.Ordinal))
+                    .Where(e => !e.AbsoluteUri.EndsWith("/" + AzureFileSystemLock.LockFile, StringComparison.Ordinal))
+                    .Should().BeEmpty();
+
+                await testContext.CleanupAsync();
+            }
+        }
+
+        [AzureFact]
         public async Task SubFeed_PushAndVerifyNoFilesInRoot()
         {
             using (var packagesFolder = new TestFolder())

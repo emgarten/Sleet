@@ -47,9 +47,9 @@ namespace Sleet.Tests
                 (await RunAsync(log, "stats", "--config", config)).Should().Be(0);
                 log.GetMessages().Should().Contain("Packages: 3");
 
-                (await RunAsync(log, "feed-settings", "--config", config, "--set", "owner:test")).Should().Be(0);
-                (await RunAsync(log, "feed-settings", "--config", config, "--get", "owner")).Should().Be(0);
-                log.GetMessages().Should().Contain("owner : test");
+                (await RunAsync(log, "feed-settings", "--config", config, "--set", "catalogpagesize:5")).Should().Be(0);
+                (await RunAsync(log, "feed-settings", "--config", config, "--get", "catalogpagesize")).Should().Be(0);
+                log.GetMessages().Should().Contain("catalogpagesize : 5");
 
                 (await RunAsync(log, "retention", "settings", "--config", config, "--stable", "1", "--prerelease", "1", "--release-labels", "1")).Should().Be(0);
                 (await RunAsync(log, "retention", "prune", "--config", config, "--stable", "1", "--prerelease", "1")).Should().Be(0);
@@ -386,6 +386,26 @@ namespace Sleet.Tests
                 var feedSettings = FeedSettingsUtility.GetSettings(JObject.Parse(File.ReadAllText(Path.Combine(feed, "sleet.settings.json"))));
                 feedSettings["galleryenabled"].Should().Be("false");
                 feedSettings["badgesenabled"].Should().Be("true");
+            }
+        }
+
+        [Fact]
+        public async Task MainCore_FeedSettingsWithUnknownSetKey_ReturnsOneAndLogsError()
+        {
+            using (var root = new TestFolder())
+            {
+                // Arrange
+                // The feed does not exist, so this error is only seen if the key is checked before the feed is read
+                var config = Path.Combine(root.Root, "sleet.json");
+                WriteLocalConfig(config, ("local", Path.Combine(root.Root, "feed")));
+                var log = new TestLogger();
+
+                // Act
+                var exitCode = await RunAsync(log, "feed-settings", "--config", config, "--set", "catalogenabeld:true");
+
+                // Assert
+                exitCode.Should().Be(1);
+                log.GetMessages().Should().Contain("Unknown feed setting 'catalogenabeld'.");
             }
         }
 
