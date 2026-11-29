@@ -109,4 +109,4 @@ sleet retention settings --stable 5 --prerelease 2
 - If you pass no settings, or only settings that the feed already has, `init` prints that the feed is already initialized and succeeds. Leaving out `--with-catalog` doesn't turn off the catalog.
 - If you pass a setting that the feed doesn't have, or has with a different value, `init` fails without changing the feed. The error shows the `recreate` command that changes the settings.
 
-To change settings on an existing feed, use `feed-settings` or `recreate --set`. The [settings](#settings) table shows which settings need `recreate`.
+To change settings on an existing feed, use `feed-settings` or `recreate --set`. The [settings](#settings) table shows which settings need `recreate`. To turn the gallery on or off, run [gallery update](commands.md#gallery-update) or [gallery remove](commands.md#gallery-remove) instead, which don't rebuild the feed.

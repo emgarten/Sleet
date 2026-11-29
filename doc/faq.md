@@ -24,7 +24,7 @@ Search on a Sleet feed is a static file, so it can't filter by the search term. 
 
 ## Can I browse a feed in a web browser?
 
-Yes. By default, Sleet writes a [package gallery](gallery.md) to the feed, a single web page for browsing and filtering its packages. Open `index.html` at the feed URL.
+Yes. By default, Sleet writes a [package gallery](gallery.md) to the feed, a single web page for browsing and filtering its packages. Open `index.html` at the feed URL. To add it to a feed created before Sleet 8.0, run `sleet gallery update`.
 
 ## Can I unlist or deprecate a package?
 
@@ -69,6 +69,8 @@ Use [package retention](retention.md) to delete old versions when you push new o
 ## How do I update Sleet?
 
 Run `dotnet tool update -g sleet`, and check the [release notes](https://github.com/emgarten/Sleet/blob/main/ReleaseNotes.md) for changes. A new version of Sleet works with your existing feed, unless the feed was made by a version older than 2.2.0. See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
+
+Pushes don't change the feed's [package gallery](gallery.md). To update it to the new version of Sleet, run `sleet gallery update`.
 
 ## Can I use Sleet from .NET code?
 

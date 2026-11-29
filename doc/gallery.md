@@ -118,6 +118,8 @@ sleet gallery update
 
 It doesn't change the packages on the feed, so it's quick on any size of feed. Running it with an older version of Sleet replaces the gallery with that version's gallery.
 
+If the source sets `mutableCacheControl`, or a CDN caches the feed, the old page can show until its cached copy expires. See [CDN and caching](cdn-caching.md).
+
 Running `sleet recreate` with a version of Sleet that doesn't include the gallery removes the gallery from the feed.
 
 ## Package links in Visual Studio

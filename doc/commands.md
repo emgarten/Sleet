@@ -89,7 +89,7 @@ You don't need to run `init` for most feeds, because `push` creates and initiali
 
 `init` creates the container, bucket, or folder if it doesn't exist.
 
-`init` doesn't change a feed that already exists. If you pass no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds, so scripts can run it every time. If you pass a setting that the feed doesn't have, it fails without changing the feed, and prints the [recreate](#recreate) command that changes the setting. See [settings and init](feed-settings.md#settings-and-init).
+`init` doesn't change a feed that already exists. If you pass no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds, so scripts can run it every time. If you pass a setting that the feed doesn't have, it fails without changing the feed, and prints the [recreate](#recreate) command that changes the setting. To turn the gallery on or off, run [gallery update](#gallery-update) or [gallery remove](#gallery-remove) instead, which don't rebuild the feed. See [settings and init](feed-settings.md#settings-and-init).
 
 ```bash
 sleet init --source feed --with-catalog

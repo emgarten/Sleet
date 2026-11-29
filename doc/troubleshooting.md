@@ -117,7 +117,7 @@ The storage exists, but there's no `index.json` at the feed root. Only `push` an
 https://myaccount.blob.core.windows.net/feed/ is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate --set catalogenabled:true'.
 ```
 
-`init` ran on a feed that already exists, with settings that the feed doesn't have, and didn't change the feed. To change the settings, run the command from the message. To keep the feed's current settings, remove those settings from the `init` command. See [settings and init](feed-settings.md#settings-and-init).
+`init` ran on a feed that already exists, with settings that the feed doesn't have, and didn't change the feed. To change the settings, run the command from the message. To only turn the gallery on or off, run [gallery update](commands.md#gallery-update) or [gallery remove](commands.md#gallery-remove) instead, which don't rebuild the feed. To keep the feed's current settings, remove those settings from the `init` command. See [settings and init](feed-settings.md#settings-and-init).
 
 ### Unable to use feed
 
