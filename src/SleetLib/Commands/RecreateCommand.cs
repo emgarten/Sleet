@@ -235,7 +235,12 @@ namespace Sleet
                 packageIndexError = ex.Message;
             }
 
-            var nupkgPaths = (await source.GetFiles(log, token))
+            var feedFiles = await source.GetFiles(log, token);
+            var nestedFeeds = NestedFeedUtility.GetNestedFeedRoots(source.BaseURI, feedFiles.Select(e => e.EntityUri));
+
+            // Other feeds in sub folders are not deleted, their packages are not part of this feed.
+            var nupkgPaths = feedFiles
+                .Where(e => !NestedFeedUtility.IsInNestedFeed(e.EntityUri, nestedFeeds))
                 .Select(e => e.EntityUri.AbsoluteUri)
                 .Where(e => e.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);

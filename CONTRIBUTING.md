@@ -128,7 +128,7 @@ The [package gallery](doc/gallery.md) has browser tests in [test/Sleet.UX.Tests]
 
 The tests need Google Chrome or Microsoft Edge. To use another Chromium-based browser, set `SLEET_UX_BROWSER` to the path of its executable. The test results are written to `artifacts/TestResults/ux`.
 
-The test project isn't in `Sleet.slnx`, so the build doesn't restore Playwright. CI runs the same scripts on Linux, macOS, and Windows with the [UX tests workflow](.github/workflows/ux-tests.yml).
+The test project isn't in `Sleet.slnx`, so the build doesn't restore Playwright. CI runs both scripts on Linux with the [UX tests workflow](.github/workflows/ux-tests.yml).
 
 ### Project conventions
 

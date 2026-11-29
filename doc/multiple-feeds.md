@@ -95,10 +95,10 @@ If the URL doesn't end with the sub folder, Sleet fails with `When using FeedSub
 
 ## Several local feeds
 
-Local sources ignore `feedSubPath`. Give each feed its own folder, and keep the folders side by side, not inside each other. Commands such as `destroy` delete everything in a feed folder, including other feeds inside it.
+Local sources ignore `feedSubPath`. Give each feed its own folder, and keep the folders side by side, not inside each other. [destroy](commands.md#destroy) and [recreate](commands.md#recreate) keep a feed that is inside another feed's folder, but anything that copies, syncs, or deletes the outer folder includes it.
 
 ## What feeds in the same container or bucket share
 
-- **Deletes**: a feed at the root of a container or bucket owns every file in it. Running [destroy](commands.md#destroy) or [recreate](commands.md#recreate) on a root feed deletes the feeds in sub folders too. Don't put a root feed and sub folder feeds in the same container or bucket.
+- **Deletes**: a feed at the root of a container or bucket owns every file in it, except the feeds in sub folders. Running [destroy](commands.md#destroy) or [recreate](commands.md#recreate) on a root feed keeps those feeds, but Sleet versions before 8.0.0 delete them. To be safe, put each feed in its own sub folder.
 - **Locks**: Azure locks each feed on its own. Amazon S3 uses one lock file at the root of the bucket, so a push to one feed waits for a push to another feed in the same bucket. See [feed locking](locking.md#amazon-s3-locks).
 - **Access**: Azure anonymous access applies to the whole container, so feeds that need different access need different containers. On S3, a bucket policy can grant access to each sub folder separately.

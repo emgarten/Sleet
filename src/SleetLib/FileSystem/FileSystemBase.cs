@@ -108,7 +108,15 @@ namespace Sleet
 
             var files = await GetFiles(log, token);
 
-            foreach (var file in Files.Values)
+            // Root can be the container or bucket when feedSubPath is set, so find nested feeds from the feed URIs.
+            var nestedFeeds = NestedFeedUtility.GetNestedFeedRoots(BaseURI, files.Select(e => e.EntityUri));
+
+            foreach (var nestedFeed in nestedFeeds)
+            {
+                log.LogWarning($"Skipping {nestedFeed}, it contains another feed.");
+            }
+
+            foreach (var file in Files.Values.Where(e => !NestedFeedUtility.IsInNestedFeed(e.EntityUri, nestedFeeds)))
             {
                 try
                 {
