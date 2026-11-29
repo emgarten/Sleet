@@ -80,7 +80,7 @@ sleet feed-settings --set externalsearch:https://search.example.com/query
 sleet feed-settings --unset externalsearch
 ```
 
-`recreate` keeps the external search URL. `init` doesn't unless you pass it with `--set`, see [settings and init](#settings-and-init).
+`recreate` keeps the external search URL. To create a new feed with external search, run `sleet init --set externalsearch:<url>`.
 
 ## Retention settings
 
@@ -104,11 +104,9 @@ sleet retention settings --stable 5 --prerelease 2
 
 ## Settings and init
 
-`init` writes `sleet.settings.json`, with the values passed to `--set` applied. If you run it on a feed that already has settings, it:
+`init` writes `sleet.settings.json` when it creates a feed, with the values passed to `--set` applied. It doesn't change a feed that already exists:
 
-- Sets `catalogenabled` to `false` unless you pass `--with-catalog` or `--set catalogenabled:true`.
-- Points search back to the static search file, even if `externalsearch` is set. Pass `--set externalsearch:<url>` to keep external search, or run `feed-settings --set externalsearch:<url>` afterwards.
-- Keeps `badgesenabled`, `galleryenabled`, `catalogpagesize`, and the retention settings, unless you change them with `--set`.
-- Removes keys that Sleet doesn't know.
+- If you pass no settings, or only settings that the feed already has, `init` prints that the feed is already initialized and succeeds. Leaving out `--with-catalog` doesn't turn off the catalog.
+- If you pass a setting that the feed doesn't have, or has with a different value, `init` fails without changing the feed. The error shows the `recreate` command that changes the settings.
 
-Only run `init` on a new feed. `recreate` keeps all settings that Sleet knows, and applies the values passed to its `--set` option.
+To change settings on an existing feed, use `feed-settings` or `recreate --set`. The [settings](#settings) table shows which settings need `recreate`.

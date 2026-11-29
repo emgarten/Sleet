@@ -82,7 +82,7 @@ sleet init --set galleryenabled:false
 sleet init --with-catalog --set galleryenabled:false
 ```
 
-If you already pushed to the feed, [disable the gallery on the existing feed](#disable-the-gallery-on-an-existing-feed) instead. Running `init` on an existing feed doesn't delete `index.html`.
+If you already pushed to the feed, [disable the gallery on the existing feed](#disable-the-gallery-on-an-existing-feed) instead, because `init` doesn't change an existing feed.
 
 ### Disable the gallery on an existing feed
 

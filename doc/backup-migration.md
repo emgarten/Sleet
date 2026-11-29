@@ -3,7 +3,7 @@
 Use `sleet download` to back up package files and to move packages to a new feed. This page also covers URL changes, feed upgrades, and migration from other NuGet servers.
 
 > [!WARNING]
-> `sleet destroy` deletes every file under the feed root. On Azure and S3 feeds without `feedSubPath`, that can mean every object in the container or bucket, including unrelated files and other feeds. `sleet recreate` calls destroy after downloading packages.
+> `sleet destroy` deletes every file under the feed root. On Azure and S3 feeds without `feedSubPath`, that can mean every object in the container or bucket, including unrelated files. It keeps [other feeds in sub folders](commands.md#destroy). `sleet recreate` calls destroy after downloading packages.
 
 ## Back up packages
 
@@ -55,7 +55,7 @@ sleet feed-settings --source new --set badgesenabled:true
 sleet push --source new ./backup --skip-existing
 ```
 
-If the old feed used the catalog, add `--with-catalog` to the `init` command, for example `sleet init --source new --with-catalog`. If the old feed had the [package gallery](gallery.md) turned off, add `--set galleryenabled:false` to the `init` command, because Sleet adds or removes the gallery only when it creates the feed. Run `init` only once on the new feed.
+If the old feed used the catalog, add `--with-catalog` to the `init` command, for example `sleet init --source new --with-catalog`. If the old feed had the [package gallery](gallery.md) turned off, add `--set galleryenabled:false` to the `init` command, because Sleet adds or removes the gallery only when it creates the feed.
 
 Reapply each setting that `--get-all` printed before you push. Skip keys that aren't in the [feed settings](feed-settings.md#settings) table, such as `symbolsfeedenabled`, because `--set` doesn't accept them. The `badgesenabled` line in the example is only needed if the old feed had badges turned on. Settings such as badges and retention are applied while packages are pushed.
 
