@@ -17,9 +17,9 @@ sleet feed-settings --set badgesenabled:true
 sleet feed-settings --unset badgesenabled
 ```
 
-Keys aren't case-sensitive. `feed-settings` doesn't check key names, so a misspelled key is saved and has no effect. Run `--get-all` after a change to check it.
+Keys aren't case-sensitive. `--set` only accepts the keys in the [settings](#settings) table, and checks each value. If a key or value is wrong, `feed-settings` stops without changing the feed. Older versions of Sleet saved any key, so `--get-all` can show a key that has no effect, such as a misspelled one. Remove it with `--unset`, which accepts any key.
 
-`feed-settings` always ends with `Run 'recreate' to rebuild the feed with the new settings.` Only some settings need `recreate`. The table below says when each one takes effect.
+Only some settings need `recreate`. The table below says when each one takes effect. When a change needs `recreate`, `feed-settings` ends with `Run 'recreate' to rebuild the feed with the new settings:` and the keys that need it.
 
 ### Set settings with init and recreate
 
@@ -36,7 +36,7 @@ sleet init --with-catalog --set galleryenabled:false
 sleet recreate --set badgesenabled:true
 ```
 
-Unlike `feed-settings`, `init` and `recreate` only accept the keys in the [settings](#settings) table, and check each value. If a key or value is wrong, they stop without changing the feed. `--set` can't remove a setting. Use `feed-settings --unset` for that.
+Like `feed-settings`, `init` and `recreate` only accept the keys in the [settings](#settings) table, and check each value. If a key or value is wrong, they stop without changing the feed. `--set` can't remove a setting. Use `feed-settings --unset` for that.
 
 ## Settings
 

@@ -57,7 +57,7 @@ sleet push --source new ./backup --skip-existing
 
 If the old feed used the catalog, add `--with-catalog` to the `init` command, for example `sleet init --source new --with-catalog`. If the old feed had the [package gallery](gallery.md) turned off, add `--set galleryenabled:false` to the `init` command, because Sleet adds or removes the gallery only when it creates the feed. Run `init` only once on the new feed.
 
-Reapply each setting that `--get-all` printed before you push. The `badgesenabled` line in the example is only needed if the old feed had badges turned on. Settings such as badges and retention are applied while packages are pushed.
+Reapply each setting that `--get-all` printed before you push. Skip keys that aren't in the [feed settings](feed-settings.md#settings) table, such as `symbolsfeedenabled`, because `--set` doesn't accept them. The `badgesenabled` line in the example is only needed if the old feed had badges turned on. Settings such as badges and retention are applied while packages are pushed.
 
 `push` accepts directories and searches them recursively for `*.nupkg` files, so the `./backup` folder can be pushed directly. It skips `.symbols.nupkg` files with a warning.
 
