@@ -16,7 +16,7 @@ Set the `externalsearch` feed setting to the Search API endpoint:
 sleet feed-settings --set externalsearch:https://example.org/search/query
 ```
 
-Sleet stores the value in `sleet.settings.json` and immediately updates the `SearchQueryService/3.0.0-beta` resource in `index.json` to use that URL. `sleet recreate` is not needed for this setting, even though `feed-settings` prints a general reminder to run `recreate`.
+Sleet stores the value in `sleet.settings.json` and immediately updates the `SearchQueryService/3.0.0-beta` resource in `index.json` to use that URL. `sleet recreate` is not needed for this setting.
 
 ## Revert to static search
 

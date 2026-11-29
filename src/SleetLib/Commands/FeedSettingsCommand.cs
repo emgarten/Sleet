@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NuGet.Common;
@@ -26,6 +27,12 @@ namespace Sleet
             ILogger log,
             CancellationToken token)
         {
+            // Copy the --set values, since they are read twice: checked here and applied below
+            var setInputs = setSettings.ToList();
+
+            // Check the settings before the feed is read or changed
+            FeedSettingsUtility.ParseAndValidateSettingValues(setInputs);
+
             log.LogInformation($"Reading feed {source.BaseURI.AbsoluteUri}");
 
             // Check if already initialized
@@ -47,11 +54,7 @@ namespace Sleet
                     Token = token
                 };
 
-                var success = await ApplySettingsAsync(context, unsetAll, getAll, getSettings, unsetSettings, setSettings);
-
-                log.LogMinimal($"Run 'recreate' to rebuild the feed with the new settings.");
-
-                return success;
+                return await ApplySettingsAsync(context, unsetAll, getAll, getSettings, unsetSettings, setInputs);
             }
         }
 
@@ -72,6 +75,7 @@ namespace Sleet
             var feedSettingsJson = await feedSettings.GetJson(log, CancellationToken.None);
 
             var settings = FeedSettingsUtility.GetSettings(feedSettingsJson);
+            var settingsBefore = new Dictionary<string, string>(settings, StringComparer.OrdinalIgnoreCase);
 
             var getKeys = new SortedSet<string>(getSettings, StringComparer.OrdinalIgnoreCase);
             var setKeys = new SortedSet<string>(setSettings, StringComparer.OrdinalIgnoreCase);
@@ -97,7 +101,8 @@ namespace Sleet
                 throw new ArgumentException("Invalid combination of arguments. Get may not be combined with set or unset.");
             }
 
-            var setValues = FeedSettingsUtility.ParseSettingValues(setKeys);
+            // Get and unset take any key, so that keys Sleet doesn't read, such as a misspelled key saved by an older version, can be removed.
+            var setValues = FeedSettingsUtility.ParseAndValidateSettingValues(setKeys);
 
             // Get
             foreach (var key in getKeys)
@@ -146,10 +151,50 @@ namespace Sleet
                 // Save all
                 log.LogInformation($"Committing changes to {source.BaseURI.AbsoluteUri}");
 
-                return await source.Commit(log, token);
+                var success = await source.Commit(log, token);
+
+                var recreateKeys = GetChangesThatNeedRecreate(settingsBefore, settings);
+
+                if (success && recreateKeys.Count > 0)
+                {
+                    log.LogMinimal($"Run 'recreate' to rebuild the feed with the new settings: {string.Join(", ", recreateKeys)}");
+                }
+
+                return success;
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Keys of the changed settings that only apply to the existing feed after it is recreated.
+        /// </summary>
+        private static List<string> GetChangesThatNeedRecreate(Dictionary<string, string> before, IDictionary<string, string> after)
+        {
+            var oldSettings = FeedSettingsUtility.LoadSettings(before);
+            var newSettings = FeedSettingsUtility.LoadSettings(after);
+            var keys = new List<string>();
+
+            // Push updates badges once they are on, recreate adds them for the packages already on the feed.
+            if (!oldSettings.BadgesEnabled && newSettings.BadgesEnabled)
+            {
+                keys.Add("badgesenabled");
+            }
+
+            // Only init and recreate add or remove the catalog and the gallery.
+            if (oldSettings.CatalogEnabled != newSettings.CatalogEnabled)
+            {
+                keys.Add("catalogenabled");
+            }
+
+            // Feeds created before the gallery was added don't have it, or the setting, which defaults to true.
+            if (oldSettings.GalleryEnabled != newSettings.GalleryEnabled
+                || (!before.ContainsKey("galleryenabled") && after.ContainsKey("galleryenabled")))
+            {
+                keys.Add("galleryenabled");
+            }
+
+            return keys;
         }
     }
 }

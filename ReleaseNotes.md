@@ -15,6 +15,8 @@
   * Sleet does not overwrite an existing `index.html`, so a custom page can be used instead
   * Disable with `sleet recreate --set galleryenabled:false`, or create a new feed without it with `sleet init --set galleryenabled:false`. See [gallery docs](doc/gallery.md)
 * Added `--set key:value` to `sleet init` and `sleet recreate` to choose [feed settings](doc/feed-settings.md) when a feed is created or rebuilt. Can be repeated, and checks keys and values before changing the feed
+* `sleet feed-settings --set` now only accepts the feed setting keys that Sleet uses, and checks their values, like `init` and `recreate`. Before, a misspelled key was saved and had no effect. `--unset` still removes any key [Issue](https://github.com/emgarten/Sleet/issues/260)
+* `sleet feed-settings` only says to run `sleet recreate` when a change needs it, such as turning the catalog or gallery on or off, and names those settings [Issue](https://github.com/emgarten/Sleet/issues/267)
 * A `badgesenabled` feed setting value other than `true` or `false` now leaves badges off instead of turning them on
 * Removed net8.0 and net9.0 support because .NET 8 and 9 are out of support. Sleet and SleetLib now need .NET 10 or later
 * Updated NuGet.* packages to 8.0.0
@@ -28,10 +30,13 @@
   * SleetLib no longer depends on Microsoft.DiaSymReader.PortablePdb
 * Updated System.Security.Cryptography.Pkcs to 11.0.0 to address advisories GHSA-2fmv-rv2c-59x7 and GHSA-846f-f764-76mx
 * Fixed `sleet` failing to start when installed with `dotnet tool install --allow-roll-forward` [Issue](https://github.com/emgarten/Sleet/issues/247)
+* Fixed `sleet delete --reason` not saving the reason in the catalog [Issue](https://github.com/emgarten/Sleet/issues/255)
 * `sleet recreate` checks the feed before it changes anything, and lists every problem it finds with a fix for each. Use `--force` to recreate the feed anyway
   * Stops if the feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example when that file is missing. Before, `recreate` deleted those packages without backing them up
   * With `--force`, recreates a feed whose `sleet.settings.json` or `sleet.packageindex.json` can't be read. Before, it failed on these files. The new feed uses the default settings if `sleet.settings.json` can't be read, and `recreate` deletes all packages if `sleet.packageindex.json` can't be read
 * `sleet recreate` upgrades feeds made by Sleet versions older than 2.2.0. Before, it needed `--force` for these feeds, even though their error message said to run `sleet recreate` [Issue](https://github.com/emgarten/Sleet/issues/259)
+* Fixed `sleet recreate` leaving a local feed without its packages when the feed's `baseURI` is different from its `path` [Issue](https://github.com/emgarten/Sleet/issues/257)
+  * `sleet destroy` and `sleet recreate` no longer log `Failed to upload` retry warnings on Azure feeds that set `baseURI`
 * Added a `provider` setting for `s3` feeds hosted on S3 compatible storage
   * `aws` (default), `r2` for Cloudflare R2, `gcs` for Google Cloud Storage, and `self-hosted` for S3 servers you run yourself, such as MinIO and RustFS
   * `sleet create-config --provider <name>` creates a config template for the service
@@ -63,6 +68,8 @@
 * Fixed `sleet download` and `sleet recreate` writing packages outside of the output folder when the feed index has an invalid package id. Packages with an invalid id now fail to download
 * Added `-o` as a short form of `create-config --output`
 * Added `-?` as an alias for `--help`
+* Fixed a relative `path` in a `.netconfig` file being resolved from the current folder instead of from the folder of the file that sets it [Issue](https://github.com/emgarten/Sleet/issues/258)
+* Fixed Sleet failing with `Can not add property` when a source property is set more than once in `.netconfig` files, such as in a parent folder and in the current folder. Sleet uses the value from the first file in the [lookup order](doc/client-settings.md#where-sleet-looks-for-netconfig), and the first value in that file [Issue](https://github.com/emgarten/Sleet/issues/254)
 
 ## 7.2.0
 * Added `--verbosity <level>` (`-V`) option to control console output
