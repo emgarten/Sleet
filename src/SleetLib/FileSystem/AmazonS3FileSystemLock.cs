@@ -141,7 +141,7 @@ namespace Sleet
         }
 
         /// <summary>
-        /// True if the service rejected the If-None-Match header.
+        /// True if the service rejected the If-None-Match or If-Match header.
         /// </summary>
         private static bool IsConditionalWriteRejected(AmazonS3Exception ex)
         {
@@ -206,41 +206,54 @@ namespace Sleet
         }
 
         /// <summary>
-        /// Delete the lock. With conditional writes the lock is only deleted if it has not been replaced, false is returned
-        /// if a different lock exists.
+        /// Delete the lock if it has not been replaced, false is returned if a different lock exists. With conditional writes
+        /// the lock is deleted with If-Match, so that a lock created after it was read is not deleted.
         /// </summary>
         private async Task<bool> DeleteLockAsync(FeedLockInfo lockInfo, CancellationToken token)
         {
             if (conditionalWrites && !string.IsNullOrEmpty(lockInfo.Version))
             {
-                try
+                for (var attempt = 1; ; attempt++)
                 {
-                    await client.DeleteObjectAsync(new DeleteObjectRequest
+                    try
                     {
-                        BucketName = bucketName,
-                        Key = LockFile,
-                        IfMatch = lockInfo.Version
-                    }, token).ConfigureAwait(false);
+                        await client.DeleteObjectAsync(new DeleteObjectRequest
+                        {
+                            BucketName = bucketName,
+                            Key = LockFile,
+                            IfMatch = lockInfo.Version
+                        }, token).ConfigureAwait(false);
 
-                    return true;
+                        return true;
+                    }
+                    catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.PreconditionFailed
+                        || ex.StatusCode == HttpStatusCode.NotFound
+                        || IsConditionalWriteRejected(ex))
+                    {
+                        // 412 if the lock changed and 404 if it was removed, or the service does not support If-Match on delete.
+                        // Check the lock before deleting it without the condition.
+                        ExceptionUtilsSleetLib.LogException(ex, Log, LogLevel.Verbose);
+                        break;
+                    }
+                    catch (AmazonS3Exception ex) when (attempt == 1)
+                    {
+                        // Retry other errors with the condition, deleting without it could remove a lock that another client
+                        // created after this error.
+                        ExceptionUtilsSleetLib.LogException(ex, Log, LogLevel.Verbose);
+                    }
                 }
-                catch (AmazonS3Exception ex)
-                {
-                    // The lock changed or the service does not support If-Match on delete, check the lock before deleting it.
-                    ExceptionUtilsSleetLib.LogException(ex, Log, LogLevel.Verbose);
-                }
+            }
 
-                var current = await GetLockInfoAsync(token).ConfigureAwait(false);
+            var current = await GetLockInfoAsync(token).ConfigureAwait(false);
 
-                if (current is null)
-                {
-                    return true;
-                }
+            if (current is null)
+            {
+                return true;
+            }
 
-                if (!IsSameLock(lockInfo, current))
-                {
-                    return false;
-                }
+            if (!IsSameLock(lockInfo, current))
+            {
+                return false;
             }
 
             await client.DeleteObjectAsync(new DeleteObjectRequest

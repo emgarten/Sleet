@@ -303,6 +303,54 @@ namespace SleetLib.Tests
             }
         }
 
+        [Theory]
+        [InlineData(HttpStatusCode.ServiceUnavailable)]
+        [InlineData(HttpStatusCode.Conflict)]
+        public async Task AmazonS3FileSystemLock_ReleaseAsync_WhenLockIsReplacedAfterTransientDeleteErrorKeepsNewLock(HttpStatusCode statusCode)
+        {
+            var store = new LockObjectStore();
+            var log = new TestLogger();
+            using (var feedLock = CreateLock(store, log))
+            {
+                (await feedLock.GetLock(TimeSpan.Zero, "holder", TestContext.Current.CancellationToken)).Should().BeTrue();
+                var etag = store.ETag;
+
+                // The first delete fails, and another client replaces the lock before the next delete.
+                store.BeforeDelete = () =>
+                {
+                    store.BeforeDelete = () => store.Write(OtherLock);
+                    throw AmazonS3TestUtility.S3Exception(statusCode);
+                };
+
+                await feedLock.ReleaseAsync(TestContext.Current.CancellationToken);
+
+                feedLock.IsLocked.Should().BeFalse();
+                store.Content.Should().Be(OtherLock);
+                store.DeleteRequests.Select(r => r.IfMatch).Should().Equal(new[] { etag, etag });
+                log.GetMessages(LogLevel.Warning).Should().Contain(
+                    $"The feed lock {LockLocation} was replaced by another client while this client held it, the new lock was not removed.{ValidateAdvice}");
+            }
+        }
+
+        [Fact]
+        public async Task AmazonS3FileSystemLock_ReleaseAsync_WhenConditionalDeleteFailsWithTransientErrorKeepsLock()
+        {
+            var store = new LockObjectStore { ConditionalDeleteError = HttpStatusCode.ServiceUnavailable };
+            var log = new TestLogger();
+            using (var feedLock = CreateLock(store, log))
+            {
+                (await feedLock.GetLock(TimeSpan.Zero, "holder", TestContext.Current.CancellationToken)).Should().BeTrue();
+                var content = store.Content;
+                var etag = store.ETag;
+
+                await feedLock.ReleaseAsync(TestContext.Current.CancellationToken);
+
+                store.Content.Should().Be(content);
+                store.DeleteRequests.Select(r => r.IfMatch).Should().Equal(new[] { etag, etag });
+                log.GetMessages(LogLevel.Warning).Should().Contain($"Unable to clean up lock: {LockLocation} due to: failed");
+            }
+        }
+
         [Fact]
         public async Task AmazonS3FileSystemLock_GetLockInfoAsync_ReturnsLockFileDetails()
         {
@@ -331,13 +379,15 @@ namespace SleetLib.Tests
             }
         }
 
-        [Fact]
-        public async Task AmazonS3FileSystemLock_RemoveLockAsync_RemovesOnlyTheLockThatWasRead()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task AmazonS3FileSystemLock_RemoveLockAsync_RemovesOnlyTheLockThatWasRead(bool conditionalWrites)
         {
             var store = new LockObjectStore();
             store.Write(OtherLock);
             var log = new TestLogger();
-            using (var feedLock = CreateLock(store, log))
+            using (var feedLock = CreateLock(store, log, conditionalWrites))
             {
                 var info = await feedLock.GetLockInfoAsync(TestContext.Current.CancellationToken);
                 var newLock = CreateLockJson("new holder", "2026-01-03T05:00:00Z", "new-lock-id");
