@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using DotNetConfig;
 using Newtonsoft.Json.Linq;
+using NuGetUriUtility = NuGet.Common.UriUtility;
 
 namespace Sleet
 {
@@ -84,18 +85,32 @@ namespace Sleet
 
                     var sources = new JArray();
                     json.Add("sources", sources);
+                    var pathEntries = new List<(JObject Source, string Subsection, ConfigEntry Entry)>();
 
                     foreach (var properties in config
                         .Where(x => x.Section == "sleet" && x.Subsection != null)
                         .GroupBy(x => x.Subsection))
                     {
-                        var source = new JObject(properties.Select(x => new JProperty(x.Variable, x.RawValue ?? (object)true)));
+                        // Entries from the closest file come first, use the first value of each property.
+                        var entries = properties.DistinctBy(x => x.Variable, StringComparer.OrdinalIgnoreCase).ToList();
+                        var source = new JObject(entries.Select(x => new JProperty(x.Variable, x.RawValue ?? (object)true)));
                         source.AddFirst(new JProperty("name", properties.Key));
                         sources.Add(source);
+
+                        var pathEntry = entries.Find(x => StringComparer.OrdinalIgnoreCase.Equals(x.Variable, "path"));
+                        if (pathEntry?.RawValue != null)
+                        {
+                            pathEntries.Add((source, properties.Key!, pathEntry));
+                        }
                     }
 
                     // Resolve tokens in the json
                     SettingsUtility.ResolveTokensInSettingsJson(json, mappings);
+
+                    foreach (var (source, subsection, entry) in pathEntries)
+                    {
+                        ResolveRelativeLocalPath(config, source, subsection, entry);
+                    }
 
                     return Load(json, config.FilePath);
                 }
@@ -124,6 +139,58 @@ namespace Sleet
         public static LocalSettings Load(string? path)
         {
             return Load(path, mappings: null);
+        }
+
+        /// <summary>
+        /// FileSystemFactory resolves a relative local feed path from the folder of config.FilePath.
+        /// Make the path absolute if it was set by a .netconfig file in another folder.
+        /// </summary>
+        private static void ResolveRelativeLocalPath(Config config, JObject source, string subsection, ConfigEntry entry)
+        {
+            var path = source[entry.Variable]?.ToObject<string>();
+            var type = JsonUtility.GetValueCaseInsensitive(source, "type");
+
+            if (path == null
+                || !StringComparer.OrdinalIgnoreCase.Equals(type, "local")
+                || System.IO.Path.IsPathRooted(NuGetUriUtility.GetLocalPath(path)))
+            {
+                return;
+            }
+
+            // DotNetConfig matches section names ignoring case, so it can find an entry from a [Sleet "x"] section,
+            // which Sleet doesn't read. Use DotNetConfig only if it finds the same entry.
+            if (config.FirstOrDefault(x => StringComparer.OrdinalIgnoreCase.Equals(x.Section, "sleet")
+                && x.Subsection == subsection
+                && x.Variable == entry.Variable) != entry)
+            {
+                return;
+            }
+
+            // DotNetConfig resolves a path from the folder of the file that sets it, but doesn't expose the file.
+            // Find that folder by resolving the raw value, which can contain tokens, from each folder in the same way.
+            var normalizedPath = config.GetNormalizedPath("sleet", subsection, entry.Variable);
+            var rawPath = Environment.OSVersion.Platform == PlatformID.Win32NT ? entry.RawValue! : entry.RawValue!.Replace('\\', '/');
+            var folders = GetConfigFolders(config).ToList();
+            var folder = folders.Find(x => new FileInfo(System.IO.Path.Combine(x, rawPath)).FullName == normalizedPath);
+
+            if (folder != null && folder != folders[0])
+            {
+                source[entry.Variable] = NuGetUriUtility.GetAbsolutePath(folder, path == "" ? "." : path);
+            }
+        }
+
+        /// <summary>
+        /// Folders of the files DotNetConfig reads, starting with the folder of config.FilePath.
+        /// </summary>
+        private static IEnumerable<string> GetConfigFolders(Config config)
+        {
+            for (var dir = new FileInfo(config.FilePath).Directory; dir != null; dir = dir.Parent)
+            {
+                yield return dir.FullName;
+            }
+
+            yield return new FileInfo(Config.GlobalLocation).DirectoryName!;
+            yield return new FileInfo(Config.SystemLocation).DirectoryName!;
         }
 
         internal static TimeSpan GetFeedLockTimeout(JObject json)
