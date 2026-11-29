@@ -150,7 +150,7 @@ aws s3api put-bucket-policy \
   --policy file://public-feed-policy.json
 ```
 
-`put-bucket-policy` replaces the whole bucket policy. If the policy has other statements, add these two statements to it instead.
+`put-bucket-policy` replaces the whole bucket policy. If the policy has statements other than `AllowPublicRead`, add only the `AllowPublicList` statement to it instead. `AllowPublicRead` lets anyone read every file in the bucket, so leave it out if only some of the files should be public.
 
 > [!WARNING]
 > `s3:ListBucket` lets anyone list every file in the bucket, including files that aren't part of the feed and other feeds in sub folders. To keep the list private, see [keep the bucket private with CloudFront](#keep-the-bucket-private-with-cloudfront).
@@ -206,8 +206,8 @@ To serve a public feed from a private bucket, put CloudFront in front of the buc
 1. Set `Default root object` to `index.html` when you [create the CloudFront distribution](private-feed-s3.md#create-a-cloudfront-distribution). Without it, CloudFront passes requests for the root URL to S3, which returns the list of files in the bucket. With it, the root URL opens the [package gallery](gallery.md), or returns 404 if the feed has no gallery.
 1. Use both statements in [the S3 bucket policy](private-feed-s3.md#update-the-s3-bucket-policy). `s3:ListBucket` makes missing packages return 404.
 1. Skip the Lambda@Edge functions. Without the basic-auth function, anyone can read the feed through CloudFront.
-1. Set `baseURI` to the CloudFront URL when you [create the Sleet feed](private-feed-s3.md#create-the-sleet-feed).
-1. Add the source to NuGet without credentials, for example `https://d1cdxzxbqv5kg2.cloudfront.net/index.json`.
+1. Set `baseURI` to the CloudFront URL when you [create the Sleet feed](private-feed-s3.md#create-the-sleet-feed). If the source sets `feedSubPath`, end `baseURI` with it, for example `https://d1cdxzxbqv5kg2.cloudfront.net/team-a/`, and open the gallery at that URL plus `index.html`.
+1. Add `baseURI` plus `index.json` to NuGet as a source, without credentials, for example `https://d1cdxzxbqv5kg2.cloudfront.net/index.json`.
 
 CloudFront serves every file in the bucket to anyone who knows its name, so keep files that aren't part of the feed in another bucket.
 

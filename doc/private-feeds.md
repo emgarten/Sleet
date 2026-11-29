@@ -43,7 +43,7 @@ Set `baseURI` before the first push. To change it on an existing feed, see [chan
 
 ## Keep the storage private
 
-When Sleet creates a container or bucket on the first push, it makes it public, and anyone can list the files in it. Create it yourself first:
+When Sleet creates a container or bucket on the first push, it makes it public, and anyone can list the files in it. With the `r2` and `gcs` providers, the new bucket stays private. Create it yourself first:
 
 - **Azure**: create the container before the first push. New containers are private by default. Sleet doesn't change the access level of a container that already exists.
 
