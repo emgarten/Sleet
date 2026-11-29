@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -195,6 +196,27 @@ namespace SleetLib.Tests
             }
         }
 
+        [Fact]
+        public async Task FileSystemLock_GetLock_WhileWaitingLogsTheHolderEveryFiveMinutes()
+        {
+            var log = new TestLogger();
+
+            using (var feedLock = new HeldByAnotherClientLock(log))
+            {
+                var result = await feedLock.GetLock(TimeSpan.FromMinutes(12), "waiter", TestContext.Current.CancellationToken);
+
+                result.Should().BeFalse();
+                feedLock.Attempts.Should().Be(12);
+                log.Messages
+                    .Select(entry => entry.Message)
+                    .Where(message => message.StartsWith("Waiting to obtain feed lock.", StringComparison.Ordinal))
+                    .Should().Equal(
+                    "Waiting to obtain feed lock. Feed is locked by: attempt 1 since: 2026-01-03T05:30:00Z (1m ago).",
+                    "Waiting to obtain feed lock. Feed is locked by: attempt 6 since: 2026-01-03T05:30:00Z (6m ago).",
+                    "Waiting to obtain feed lock. Feed is locked by: attempt 11 since: 2026-01-03T05:30:00Z (11m ago).");
+            }
+        }
+
         private static async Task<bool> ThreadWork(ConcurrentDictionary<string, object> data, string root)
         {
             using (var cache = new LocalCache())
@@ -222,6 +244,71 @@ namespace SleetLib.Tests
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// A lock that another client never releases. Each attempt to get it takes a minute on the lock's clock.
+        /// </summary>
+        private sealed class HeldByAnotherClientLock : FileSystemLockBase
+        {
+            private readonly ManualTimeProvider _timeProvider = new ManualTimeProvider(new DateTimeOffset(2026, 1, 3, 5, 30, 0, TimeSpan.Zero));
+
+            public HeldByAnotherClientLock(NuGet.Common.ILogger log)
+                : base(log)
+            {
+            }
+
+            public int Attempts { get; private set; }
+
+            protected override TimeSpan WaitBetweenAttempts => TimeSpan.Zero;
+
+            protected override TimeProvider TimeProvider => _timeProvider;
+
+            protected override Task<Tuple<bool, JObject>> TryObtainLockAsync(string lockMessage, CancellationToken token)
+            {
+                Attempts++;
+                _timeProvider.Advance(TimeSpan.FromMinutes(1));
+
+                var holder = new JObject(
+                    new JProperty("date", "2026-01-03T05:30:00Z"),
+                    new JProperty("message", $"attempt {Attempts}"));
+
+                return Task.FromResult(Tuple.Create(false, holder));
+            }
+
+            public override void Release()
+            {
+            }
+        }
+
+        /// <summary>
+        /// A clock that only moves when the test advances it.
+        /// </summary>
+        private sealed class ManualTimeProvider : TimeProvider
+        {
+            private DateTimeOffset _now;
+
+            public ManualTimeProvider(DateTimeOffset now)
+            {
+                _now = now;
+            }
+
+            public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+            public void Advance(TimeSpan time)
+            {
+                _now += time;
+            }
+
+            public override DateTimeOffset GetUtcNow()
+            {
+                return _now;
+            }
+
+            public override long GetTimestamp()
+            {
+                return _now.UtcTicks;
+            }
         }
     }
 }

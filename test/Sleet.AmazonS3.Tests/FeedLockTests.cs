@@ -1,8 +1,9 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 using Amazon.S3;
+using Amazon.S3.Model;
 using AwesomeAssertions;
 using NuGet.Common;
 using NuGet.Test.Helpers;
@@ -13,7 +14,7 @@ namespace Sleet.AmazonS3.Tests
     public class FeedLockTests
     {
         [AmazonS3Fact]
-        public async Task GivenClientsRacingForTheFeedLockVerifyOnlyOneGetsIt()
+        public async Task GivenAnotherClientCreatesTheLockFirstVerifyTheConditionalWriteIsRejected()
         {
             Assert.SkipWhen(AmazonS3TestContext.IsGoogleCloudStorage, "Cloud Storage ignores If-None-Match on uploads, so the gcs provider can't create the lock atomically.");
 
@@ -23,44 +24,29 @@ namespace Sleet.AmazonS3.Tests
             {
                 await testContext.InitAsync();
 
-                // Separate clients, like separate machines that push to the feed at the same time
-                var clients = Enumerable.Range(0, 8).Select(_ => AmazonS3TestContext.CreateClient()).ToList();
-                var locks = clients.Select(client => new SingleAttemptLock(client, testContext.BucketName, testContext.Logger)).ToList();
-
-                try
+                using (var firstClient = AmazonS3TestContext.CreateClient())
+                using (var firstLock = new SingleAttemptLock(firstClient, testContext.BucketName, testContext.Logger))
                 {
-                    var winners = new List<SingleAttemptLock>();
+                    var firstResult = false;
 
-                    // Amazon S3 can reject conditional writes that arrive at the same time with 409, so a round may end
-                    // without a winner. Try again until a client gets the lock, the lock is never released in between.
-                    for (var round = 0; round < 5 && winners.Count == 0; round++)
+                    // Both clients find no lock, then the first client creates it before the racing client writes it
+                    using (var racingClient = new BeforeLockWriteClient(async () => firstResult = await firstLock.GetLock(TimeSpan.Zero, "first", token)))
+                    using (var racingLock = new SingleAttemptLock(racingClient, testContext.BucketName, testContext.Logger))
                     {
-                        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                        var attempts = locks.Select(async feedLock =>
-                        {
-                            await start.Task;
-                            return await feedLock.GetLock(TimeSpan.Zero, "race", token);
-                        }).ToList();
+                        (await racingLock.GetLock(TimeSpan.Zero, "racing", token)).Should().BeFalse();
 
-                        start.SetResult();
-                        var results = await Task.WhenAll(attempts);
+                        firstResult.Should().BeTrue();
 
-                        winners.AddRange(locks.Where((_, i) => results[i]));
+                        // Sleet also gives up if the service rejects the header and then finds the lock, so check the service's response
+                        racingClient.WriteError.Should().NotBeNull("the service must reject the conditional write of an existing lock");
+                        racingClient.WriteError.StatusCode.Should().BeOneOf(HttpStatusCode.PreconditionFailed, HttpStatusCode.Conflict);
+
+                        (await racingLock.GetLockInfoAsync(token)).LockId.Should().Be(firstLock.LockId);
                     }
 
-                    winners.Should().ContainSingle("only one client can hold the feed lock");
+                    firstLock.Release();
 
-                    var winner = winners[0];
-                    (await winner.GetLockInfoAsync(token)).LockId.Should().Be(winner.LockId);
-
-                    winner.Release();
-
-                    (await winner.GetLockInfoAsync(token)).Should().BeNull();
-                }
-                finally
-                {
-                    locks.ForEach(feedLock => feedLock.Dispose());
-                    clients.ForEach(client => client.Dispose());
+                    (await firstLock.GetLockInfoAsync(token)).Should().BeNull();
                 }
 
                 await testContext.CleanupAsync();
@@ -124,6 +110,48 @@ namespace Sleet.AmazonS3.Tests
             }
 
             protected override TimeSpan WaitBetweenAttempts => TimeSpan.Zero;
+        }
+
+        /// <summary>
+        /// A client that runs an action after it checked that there is no lock, just before it sends its conditional write of the lock.
+        /// </summary>
+        private sealed class BeforeLockWriteClient : AmazonS3Client
+        {
+            private Func<Task> beforeLockWrite;
+
+            public BeforeLockWriteClient(Func<Task> beforeLockWrite)
+                : base(AmazonS3TestContext.AccessKeyId, AmazonS3TestContext.SecretAccessKey, AmazonS3TestContext.CreateConfig())
+            {
+                this.beforeLockWrite = beforeLockWrite;
+            }
+
+            /// <summary>
+            /// The error the service returned for the conditional write of the lock.
+            /// </summary>
+            public AmazonS3Exception WriteError { get; private set; }
+
+            public override async Task<PutObjectResponse> PutObjectAsync(PutObjectRequest request, CancellationToken cancellationToken = default)
+            {
+                var action = beforeLockWrite;
+
+                if (action is null || request.Key != AmazonS3FileSystemLock.LockFile || request.IfNoneMatch != "*")
+                {
+                    return await base.PutObjectAsync(request, cancellationToken);
+                }
+
+                beforeLockWrite = null;
+                await action();
+
+                try
+                {
+                    return await base.PutObjectAsync(request, cancellationToken);
+                }
+                catch (AmazonS3Exception ex)
+                {
+                    WriteError = ex;
+                    throw;
+                }
+            }
         }
     }
 }

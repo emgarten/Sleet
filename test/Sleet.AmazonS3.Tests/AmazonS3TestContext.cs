@@ -67,6 +67,14 @@ namespace Sleet.AmazonS3.Tests
         /// </summary>
         public static AmazonS3Client CreateClient()
         {
+            return new AmazonS3Client(AccessKeyId, SecretAccessKey, CreateConfig());
+        }
+
+        /// <summary>
+        /// Client settings for the test account, or for RustFS in local-env.
+        /// </summary>
+        public static AmazonS3Config CreateConfig()
+        {
             var config = new AmazonS3Config()
             {
                 Timeout = TimeSpan.FromSeconds(100)
@@ -91,7 +99,7 @@ namespace Sleet.AmazonS3.Tests
                 }
             }
 
-            return new AmazonS3Client(AccessKeyId, SecretAccessKey, config);
+            return config;
         }
 
         /// <summary>

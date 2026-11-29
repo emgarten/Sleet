@@ -25,6 +25,7 @@ For the same reason, [package retention](retention.md) deletes old versions inst
 - `dotnet nuget push` and `nuget push` don't work, because there's no server to take the upload. Use [sleet push](commands.md#push).
 - `dotnet nuget delete` and `nuget delete` don't work either. Use [sleet delete](commands.md#delete).
 - Only one client can change a feed at a time. Others wait for the [feed lock](locking.md). On Google Cloud Storage, two clients that start at the same moment can both get the lock, because Sleet can't use a conditional write there. See [Amazon S3 locks](locking.md#amazon-s3-locks).
+- The Amazon S3 lock doesn't expire, and is shared by all feeds in a bucket. Use [unlock](commands.md#unlock) to remove a lock that a stopped command left behind.
 
 ## Symbols
 
@@ -66,5 +67,4 @@ These are problems in the current version of Sleet. Each one links to its issue 
 - `init` doesn't stop you from running it on an existing feed, and it resets some [feed settings](feed-settings.md#settings-and-init) when you do ([#251](https://github.com/emgarten/Sleet/issues/251)).
 - Feeds made with Sleet versions older than 2.2.0 need `recreate --force` to upgrade, even though the error message says to run `recreate` ([#259](https://github.com/emgarten/Sleet/issues/259)). See [upgrade older feeds](backup-migration.md#upgrade-older-feeds).
 - Amazon S3 buckets that Sleet creates return 403 instead of 404 for packages that aren't on the feed, which can break restore ([#250](https://github.com/emgarten/Sleet/issues/250)). See [fix 403 responses for missing packages](feed-type-s3.md#fix-403-responses-for-missing-packages).
-- The Amazon S3 lock doesn't expire, and is shared by all feeds in a bucket ([#252](https://github.com/emgarten/Sleet/issues/252)). Use [unlock](commands.md#unlock) to remove a lock that a stopped command left behind. See [Amazon S3 locks](locking.md#amazon-s3-locks).
 - In `.netconfig` files, setting the same property of a source more than once fails with an error ([#254](https://github.com/emgarten/Sleet/issues/254)). A relative `path` is resolved from the current folder, not from the folder of the file ([#258](https://github.com/emgarten/Sleet/issues/258)). See [.netconfig](client-settings.md#netconfig).

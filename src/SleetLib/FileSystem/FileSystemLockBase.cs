@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,7 +43,7 @@ namespace Sleet
         public string LockId { get; } = Guid.NewGuid().ToString();
 
         /// <summary>
-        /// Clock used for lock dates.
+        /// Clock used for lock dates and for waiting on the lock.
         /// </summary>
         protected virtual TimeProvider TimeProvider => TimeProvider.System;
 
@@ -53,8 +52,9 @@ namespace Sleet
         public async Task<bool> GetLock(TimeSpan wait, string lockMessage, CancellationToken token)
         {
             var result = false;
-            var timer = Stopwatch.StartNew();
-            var lastNotify = Stopwatch.StartNew();
+            var timeProvider = TimeProvider;
+            var start = timeProvider.GetTimestamp();
+            var lastNotify = start;
             var notifyDelay = DelayBewteenMessages;
             var waitTime = WaitBetweenAttempts;
             var firstLoop = true;
@@ -77,7 +77,7 @@ namespace Sleet
                             holderLockId = GetLockId(messageJson);
                         }
 
-                        if (lastNotify.Elapsed >= notifyDelay || firstLoop)
+                        if (timeProvider.GetElapsedTime(lastNotify) >= notifyDelay || firstLoop)
                         {
                             var message = $"Waiting to obtain feed lock.";
 
@@ -89,7 +89,7 @@ namespace Sleet
                                 var created = FeedLockInfo.ParseDate(dateValue);
                                 if (created.HasValue)
                                 {
-                                    var age = TimeProvider.GetUtcNow() - created.Value;
+                                    var age = timeProvider.GetUtcNow() - created.Value;
                                     if (age >= TimeSpan.Zero)
                                     {
                                         message += $" ({FeedLockInfo.FormatAge(age)} ago)";
@@ -110,13 +110,14 @@ namespace Sleet
                             }
 
                             Log.LogMinimal(message);
+                            lastNotify = timeProvider.GetTimestamp();
                         }
 
                         firstLoop = false;
-                        await Task.Delay(waitTime, token);
+                        await Task.Delay(waitTime, timeProvider, token);
                     }
                 }
-                while (!result && timer.Elapsed < wait);
+                while (!result && timeProvider.GetElapsedTime(start) < wait);
 
                 if (!result)
                 {

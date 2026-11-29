@@ -59,6 +59,7 @@
   * `--lock-id` only removes the lock if it has that id
   * `--older-than <minutes>` only removes the lock if it's older, for example to clean up after canceled CI jobs
   * While it waits for a lock, Sleet shows how long ago the lock was taken, and the `sleet unlock` command that removes it
+* Fixed Sleet showing the "Waiting to obtain feed lock" message on every attempt after it waited 5 minutes. It now shows the message every 5 minutes
 * Renamed `createconfig` to `create-config` so all commands use dashes
   * `createconfig` still works but is no longer shown in help
 * Renamed the `download` option `--output-path` to `--output`
