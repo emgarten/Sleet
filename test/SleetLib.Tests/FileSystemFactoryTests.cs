@@ -663,6 +663,25 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task CreateFileSystemAsync_WithSettingsFileSourceNamedEnvironmentFeed_DoesNotAcceptOldMisspelledName()
+        {
+            using (var testDir = new TestFolder())
+            {
+                var settings = CreateSettings("environment_feed", new JObject
+                {
+                    ["type"] = "local",
+                    ["path"] = testDir.Root
+                });
+                settings.Path = Path.Combine(testDir.Root, "sleet.json");
+                var cache = new LocalCache();
+
+                var result = await FileSystemFactory.CreateFileSystemAsync(settings, cache, "envirnoment_feed", NullLogger.Instance);
+
+                result.Should().BeNull();
+            }
+        }
+
+        [Fact]
         public async Task CreateFileSystemAsync_WithSourceNamedOldEnvironmentFeedName_UsesThatSource()
         {
             using (var testDir = new TestFolder())

@@ -123,7 +123,7 @@ The folder, container, or bucket doesn't exist. The line before the error shows 
 ### Unable to create an Azure container
 
 ```text
-Unable to create container https://myaccount.blob.core.windows.net/feed/, the storage account doesn't allow anonymous access (PublicAccessNotPermitted). Sleet creates containers with anonymous read access so that NuGet can read the feed. Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private. Sleet doesn't change the access level of an existing container. See: https://github.com/emgarten/Sleet/blob/main/doc/feed-type-azure.md#allow-anonymous-read-access
+Unable to create container https://myaccount.blob.core.windows.net/feed, the storage account doesn't allow anonymous access (PublicAccessNotPermitted). Sleet creates containers with anonymous read access so that NuGet can read the feed. Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private. Sleet doesn't change the access level of an existing container. See: https://github.com/emgarten/Sleet/blob/main/doc/feed-type-azure.md#allow-anonymous-read-access
 ```
 
 `push` and `init` create the container when it doesn't exist. Storage accounts created since November 2023 don't allow anonymous access by default. To allow it, see [allow anonymous read access](feed-type-azure.md#allow-anonymous-read-access). To keep the feed private, see [keep the storage private](private-feeds.md#keep-the-storage-private).

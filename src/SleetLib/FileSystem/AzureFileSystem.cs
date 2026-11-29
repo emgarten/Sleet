@@ -137,8 +137,11 @@ namespace Sleet
             }
             catch (RequestFailedException ex) when (ex.ErrorCode == "PublicAccessNotPermitted")
             {
+                // With a SAS connection string the container URI carries the signature in its query.
+                var containerUri = _container.Uri.GetLeftPart(UriPartial.Path);
+
                 throw new InvalidOperationException(
-                    $"Unable to create container {_container.Uri.AbsoluteUri}, the storage account doesn't allow anonymous access ({ex.ErrorCode}). " +
+                    $"Unable to create container {containerUri}, the storage account doesn't allow anonymous access ({ex.ErrorCode}). " +
                     "Sleet creates containers with anonymous read access so that NuGet can read the feed. " +
                     "Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private. " +
                     "Sleet doesn't change the access level of an existing container. " +

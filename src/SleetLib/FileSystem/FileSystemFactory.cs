@@ -31,7 +31,9 @@ namespace Sleet
             }
 
             // The SLEET_FEED_ environment variable source was named envirnoment_feed before Sleet 8.0.
-            if (StringComparer.OrdinalIgnoreCase.Equals(source, SettingsUtility.LegacyEnvVarFeedName)
+            // Settings from environment variables have no file path.
+            if (settings.Path == null
+                && StringComparer.OrdinalIgnoreCase.Equals(source, SettingsUtility.LegacyEnvVarFeedName)
                 && !sources.Select(e => (JObject)e).Any(e => StringComparer.OrdinalIgnoreCase.Equals(source, JsonUtility.GetValueCaseInsensitive(e, "name"))))
             {
                 source = SettingsUtility.EnvVarFeedName;
