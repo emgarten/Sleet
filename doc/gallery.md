@@ -4,7 +4,7 @@ The package gallery is a web page for browsing the packages on a feed. It lists 
 
 The gallery is a single `index.html` file that Sleet writes to the root of the feed, next to `index.json`. It reads everything it shows from the feed's own files, so it doesn't need a server or a search service. The storage that serves the feed, such as Azure Storage, Amazon S3, or Cloudflare R2, serves the gallery too.
 
-The gallery is on by default. Turn it on or off with the `galleryenabled` [feed setting](feed-settings.md#galleryenabled), see [enable or disable the gallery](#enable-or-disable-the-gallery).
+The gallery is on by default, and the `galleryenabled` [feed setting](feed-settings.md#galleryenabled) turns it on or off. To add, update, or remove the gallery on an existing feed without rebuilding the feed, use the `sleet gallery` commands, see [enable or disable the gallery](#enable-or-disable-the-gallery) and [update the gallery](#update-the-gallery).
 
 > [!NOTE]
 > The gallery doesn't sign in. The browser reads the feed's files directly, so the gallery is meant for feeds that are publicly readable.
@@ -66,7 +66,7 @@ When you share a link to the gallery in an app that previews links, such as Slac
 
 The `galleryenabled` feed setting controls the gallery. Feed settings are stored in `sleet.settings.json` on the feed, so the setting applies to everyone who pushes to the feed. It defaults to `true`, and a feed that doesn't have the setting, such as a feed created by an older version of Sleet, is treated as `true`.
 
-Sleet applies the setting only when it creates the feed, with `sleet init`, the first `sleet push` to a new feed, or `sleet recreate`. Changing the setting with `sleet feed-settings` doesn't add or remove the gallery by itself, and pushing to an existing feed never adds, updates, or removes it. Instead, pass the setting with `--set` to the command that creates the feed: `sleet init` for a new feed, or `sleet recreate` for an existing feed.
+Sleet applies the setting when it creates the feed, with `sleet init`, the first `sleet push` to a new feed, or `sleet recreate`. On an existing feed, [gallery update](commands.md#gallery-update) and [gallery remove](commands.md#gallery-remove) add or remove the gallery right away, and change the setting to match. Changing the setting with `sleet feed-settings` doesn't add or remove the gallery by itself, and pushing to an existing feed never adds, updates, or removes it.
 
 ### Create a feed without the gallery
 
@@ -82,15 +82,23 @@ sleet init --set galleryenabled:false
 sleet init --with-catalog --set galleryenabled:false
 ```
 
-If you already pushed to the feed, [disable the gallery on the existing feed](#disable-the-gallery-on-an-existing-feed) instead, because `init` doesn't change an existing feed.
+If you already pushed to the feed, [remove the gallery from the existing feed](#remove-the-gallery-from-an-existing-feed) instead, because `init` doesn't change an existing feed.
 
-### Disable the gallery on an existing feed
+### Remove the gallery from an existing feed
 
 ```bash
-sleet recreate --set galleryenabled:false
+sleet gallery remove
 ```
 
-This removes `index.html` and the package links from `index.json`. Later pushes don't add them back. `recreate` downloads every package, deletes the feed, and creates it again from the same packages with the new settings, so it can take a while on a large feed.
+This deletes `index.html` and the package links from `index.json`, and sets `galleryenabled` to `false`, so later pushes and `sleet recreate` don't add the gallery back. It deletes `index.html` even if it's a [custom page](#use-a-custom-page).
+
+### Add the gallery to an existing feed
+
+```bash
+sleet gallery update
+```
+
+This writes the gallery to `index.html`, adds the package links to `index.json`, and sets `galleryenabled` to `true`. Use it for a feed created by an older version of Sleet, or to turn the gallery back on after removing it.
 
 ### Check the setting
 
@@ -100,17 +108,17 @@ sleet feed-settings --get galleryenabled
 
 The output `galleryenabled : not found!` means the setting isn't set, so the gallery is on.
 
-### Enable the gallery
-
-```bash
-sleet recreate --set galleryenabled:true
-```
-
-A feed created by an older version of Sleet doesn't have the setting, so `sleet recreate` alone adds the gallery.
-
 ## Update the gallery
 
-Sleet writes `index.html` when it creates the feed, and doesn't change it after that. The footer of the page shows the version of Sleet that wrote it. To get the gallery from a newer version of Sleet, run `sleet recreate` with that version.
+Sleet writes `index.html` when it creates the feed, and pushes don't change it after that. The footer of the page shows the version of Sleet that wrote it. To replace it with the gallery from the version of Sleet that you're running, run:
+
+```bash
+sleet gallery update
+```
+
+It doesn't change the packages on the feed, so it's quick on any size of feed. Running it with an older version of Sleet replaces the gallery with that version's gallery.
+
+If the source sets `mutableCacheControl`, or a CDN caches the feed, the old page can show until its cached copy expires. See [CDN and caching](cdn-caching.md).
 
 Running `sleet recreate` with a version of Sleet that doesn't include the gallery removes the gallery from the feed.
 
@@ -130,9 +138,13 @@ The storage REST endpoints don't support index documents. To open the gallery fr
 
 ## Use a custom page
 
-Sleet writes `index.html` only when the feed doesn't already have one, so you can replace the gallery with your own page. Upload your own `index.html` to the root of the feed, and Sleet leaves it in place when it pushes. While the gallery is on, NuGet clients link packages to `index.html#package/{id}/{version}`, so your page receives those links too.
+When Sleet creates a feed, it writes `index.html` only if the feed doesn't already have one, so you can replace the gallery with your own page. Upload your own `index.html` to the root of the feed, and Sleet leaves it in place when it pushes. While the gallery is on, NuGet clients link packages to `index.html#package/{id}/{version}`, so your page receives those links too.
 
-`sleet recreate` deletes the feed's files, including a custom `index.html`, so upload your page again after you run it.
+These commands replace or delete a custom `index.html`, so upload your page again after you run them:
+
+- `sleet gallery update` replaces it with the gallery.
+- `sleet gallery remove` deletes it.
+- `sleet recreate` deletes the feed's files, including `index.html`.
 
 ## How the gallery reads the feed
 

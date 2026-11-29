@@ -59,7 +59,7 @@ The feed also has a lock file while a command runs. See [feed locking](locking.m
 | `http://schema.emgarten.com/sleet#SettingsFile/1.0.0` | `sleet.settings.json` |
 | `http://schema.emgarten.com/sleet#PackageIndex/1.0.0` | `sleet.packageindex.json` |
 
-`init` writes this file, and `recreate` writes it again. Changing a feed setting doesn't add or remove resources, except for `externalsearch`. See [feed settings](feed-settings.md).
+`init` writes this file, and `recreate` writes it again. [gallery update](commands.md#gallery-update) and [gallery remove](commands.md#gallery-remove) add and remove the `PackageDetailsUriTemplate/5.1.0` resource. Changing a setting with `feed-settings` doesn't add or remove resources, except for `externalsearch`. See [feed settings](feed-settings.md).
 
 To restore packages, NuGet only needs `PackageBaseAddress`. Visual Studio also reads the registration and search files to show package details and search results.
 
@@ -77,7 +77,7 @@ The package source URL is `baseURI` plus `index.json`, or `path` plus `index.jso
 
 Set `baseURI` when clients go through a CDN, a proxy, or a web server. Sleet still writes to storage through `path`.
 
-Because the URLs are inside the files, `push`, `delete`, and `validate` check that the `baseURI` in the settings matches `index.json`. If it doesn't, they fail with `The path or baseURI set in sleet.json does not match the URIs found in index.json`. To change the URL of a feed, see [change baseURI or path in place](backup-migration.md#change-baseuri-or-path-in-place).
+Because the URLs are inside the files, `push`, `delete`, `validate`, and `gallery update` check that the `baseURI` in the settings matches `index.json`. If it doesn't, they fail with `The path or baseURI set in sleet.json does not match the URIs found in index.json`. To change the URL of a feed, see [change baseURI or path in place](backup-migration.md#change-baseuri-or-path-in-place).
 
 ## Compression
 

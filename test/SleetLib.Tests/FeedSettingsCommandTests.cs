@@ -701,7 +701,7 @@ namespace SleetLib.Tests
 
         [Theory]
         [InlineData(new string[] { }, new[] { "catalogenabled:true" }, new string[] { }, "catalogenabled")]
-        [InlineData(new string[] { }, new[] { "badgesenabled:true", "catalogpagesize:5", "galleryenabled:false" }, new string[] { }, "badgesenabled, galleryenabled")]
+        [InlineData(new string[] { }, new[] { "badgesenabled:true", "catalogpagesize:5", "galleryenabled:false" }, new string[] { }, "badgesenabled")]
         [InlineData(new[] { "catalogenabled:true" }, new string[] { }, new[] { "catalogenabled" }, "catalogenabled")]
         public async Task GivenAChangeThatNeedsRecreateVerifyTheReminderNamesTheSettings(string[] initSettings, string[] setSettings, string[] unsetSettings, string expectedKeys)
         {
@@ -775,8 +775,45 @@ namespace SleetLib.Tests
 
                 // Assert
                 success.Should().BeTrue();
-                unsetLog.GetMessages().Should().NotContain("Run 'recreate'");
-                GetLines(log).Should().Contain("Run 'recreate' to rebuild the feed with the new settings: galleryenabled");
+                unsetLog.GetMessages().Should().NotContain("Run '");
+                GetLines(log).Should().Contain("Run 'sleet gallery update' to add the gallery to the feed.");
+                log.GetMessages().Should().NotContain("Run 'recreate'");
+            }
+        }
+
+        [Theory]
+        [InlineData(new string[] { }, new[] { "galleryenabled:false" }, new string[] { }, "Run 'sleet gallery remove' to remove the gallery from the feed.")]
+        [InlineData(new[] { "galleryenabled:false" }, new[] { "galleryenabled:true" }, new string[] { }, "Run 'sleet gallery update' to add the gallery to the feed.")]
+        [InlineData(new[] { "galleryenabled:false" }, new string[] { }, new[] { "galleryenabled" }, "Run 'sleet gallery update' to add the gallery to the feed.")]
+        public async Task GivenAGallerySettingChangeVerifyTheReminderNamesTheGalleryCommand(string[] initSettings, string[] setSettings, string[] unsetSettings, string expectedReminder)
+        {
+            using (var target = new TestFolder())
+            using (var cache = new LocalCache())
+            {
+                // Arrange
+                var initLog = new TestLogger();
+                var log = new TestLogger();
+                var fileSystem = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+                var settings = new LocalSettings();
+
+                var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalog: false, initSettings, initLog, TestContext.Current.CancellationToken);
+
+                // Act
+                success &= await FeedSettingsCommand.RunAsync(
+                    settings,
+                    fileSystem,
+                    unsetAll: false,
+                    getAll: false,
+                    getSettings: new string[] { },
+                    unsetSettings: unsetSettings,
+                    setSettings: setSettings,
+                    log: log,
+                    token: TestContext.Current.CancellationToken);
+
+                // Assert
+                success.Should().BeTrue();
+                GetLines(log).Should().Contain(expectedReminder);
+                log.GetMessages().Should().NotContain("Run 'recreate'");
             }
         }
 
@@ -814,7 +851,7 @@ namespace SleetLib.Tests
                 // Assert
                 success.Should().BeTrue();
                 log.GetMessages().Should().Contain("Updating settings");
-                log.GetMessages().Should().NotContain("Run 'recreate'");
+                log.GetMessages().Should().NotContain("Run '");
             }
         }
 

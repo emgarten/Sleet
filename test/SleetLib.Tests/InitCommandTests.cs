@@ -467,7 +467,7 @@ namespace SleetLib.Tests
                     // Assert
                     success.Should().BeTrue();
 
-                    // The gallery is only relevant to init and recreate. Push must not
+                    // Only init, recreate, and the gallery commands write the gallery. Push must not
                     // read or write it, so it should never be requested from the feed.
                     // index.json is requested on every push and acts as a control to
                     // show that requested files are tracked here.

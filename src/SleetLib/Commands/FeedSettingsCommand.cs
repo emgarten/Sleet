@@ -160,6 +160,13 @@ namespace Sleet
                     log.LogMinimal($"Run 'recreate' to rebuild the feed with the new settings: {string.Join(", ", recreateKeys)}");
                 }
 
+                var galleryReminder = GetGalleryReminder(settingsBefore, settings);
+
+                if (success && galleryReminder != null)
+                {
+                    log.LogMinimal(galleryReminder);
+                }
+
                 return success;
             }
 
@@ -181,20 +188,35 @@ namespace Sleet
                 keys.Add("badgesenabled");
             }
 
-            // Only init and recreate add or remove the catalog and the gallery.
+            // Only init and recreate add or remove the catalog.
             if (oldSettings.CatalogEnabled != newSettings.CatalogEnabled)
             {
                 keys.Add("catalogenabled");
             }
 
+            return keys;
+        }
+
+        /// <summary>
+        /// The gallery command that applies a changed galleryenabled setting to the existing feed, or null if it didn't change.
+        /// </summary>
+        private static string? GetGalleryReminder(Dictionary<string, string> before, IDictionary<string, string> after)
+        {
+            var oldSettings = FeedSettingsUtility.LoadSettings(before);
+            var newSettings = FeedSettingsUtility.LoadSettings(after);
+
             // Feeds created before the gallery was added don't have it, or the setting, which defaults to true.
-            if (oldSettings.GalleryEnabled != newSettings.GalleryEnabled
-                || (!before.ContainsKey("galleryenabled") && after.ContainsKey("galleryenabled")))
+            var changed = oldSettings.GalleryEnabled != newSettings.GalleryEnabled
+                || (!before.ContainsKey("galleryenabled") && after.ContainsKey("galleryenabled"));
+
+            if (!changed)
             {
-                keys.Add("galleryenabled");
+                return null;
             }
 
-            return keys;
+            return newSettings.GalleryEnabled
+                ? "Run 'sleet gallery update' to add the gallery to the feed."
+                : "Run 'sleet gallery remove' to remove the gallery from the feed.";
         }
     }
 }
