@@ -61,5 +61,4 @@ Clients can take a while to see a new version. NuGet caches the version list of 
 
 These are problems in the current version of Sleet. Each one links to its issue on GitHub, where you can follow the fix.
 
-- Amazon S3 buckets that Sleet creates return 403 instead of 404 for packages that aren't on the feed, which can break restore ([#250](https://github.com/emgarten/Sleet/issues/250)). See [fix 403 responses for missing packages](feed-type-s3.md#fix-403-responses-for-missing-packages).
 - The Amazon S3 lock isn't atomic, doesn't expire, and is shared by all feeds in a bucket ([#252](https://github.com/emgarten/Sleet/issues/252)). See [Amazon S3 locks](locking.md#amazon-s3-locks).

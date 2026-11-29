@@ -57,6 +57,9 @@
 * Fixed `sleet init` failing when the S3 bucket doesn't exist
 * Sleet no longer makes an S3 bucket public when it detects that something else created the bucket while Sleet was creating it, or when the bucket already contains files. Sleet logs a warning and leaves the bucket's access settings unchanged
   * If another AWS account owns the bucket name, Sleet fails with an error instead of trying to change the bucket's settings
+* The public bucket policy that Sleet adds when it creates an S3 bucket now also lets anyone list the bucket, so Amazon S3 returns 404 instead of 403 for packages that aren't on the feed. The 403 made restore fail and Visual Studio ask for credentials [Issue](https://github.com/emgarten/Sleet/issues/250)
+  * Existing buckets don't change. To fix one, see [fix 403 responses for missing packages](doc/feed-type-s3.md#fix-403-responses-for-missing-packages)
+  * Use buckets that Sleet creates only for public feeds. To keep a bucket private, create it yourself before the first push. See [keep the bucket private with CloudFront](doc/feed-type-s3.md#keep-the-bucket-private-with-cloudfront)
 * S3 feeds check that the bucket exists with `HeadBucket` instead of `GetBucketAcl`, which isn't supported by all S3 compatible services
 * Creating a bucket on S3 compatible storage skips the Amazon S3 public access block and object ownership settings if the service does not support them
 * S3 feeds retry creating or deleting a bucket when the service responds with `429 Too Many Requests`. Cloud Storage allows a project about one bucket create or delete every 2 seconds
