@@ -233,8 +233,8 @@ sleet recreate [options]
 
 | Option | Description |
 | --- | --- |
-| `--nupkg-path` | New or empty folder outside the feed for the downloaded packages. By default a temporary folder is used. The downloads are kept as a backup if the command fails after it starts deleting the old feed. Otherwise they are deleted, along with the folder if `recreate` created it. See [recreate safety](backup-migration.md#recreate-safety). |
-| `-f`, `--force` | Skip the client-version check, discard unindexed, missing, or legacy [symbol packages](symbol-server.md#remove-the-symbol-server-from-a-feed), and replace unreadable feed settings or indexes. This does not bypass the identity check on downloaded packages. See [recreate safety](backup-migration.md#recreate-safety). |
+| `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. It must be a new or empty folder outside the feed, because every package in it is pushed to the new feed. When the command succeeds the downloaded packages are deleted, and so is the folder if `recreate` created it. They're kept as a backup if the command fails after the packages are downloaded. See [recreate safety](backup-migration.md#recreate-safety). |
+| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
 | `--set` | Change a [feed setting](feed-settings.md) on the recreated feed, in the form `{key}:{value}`. Can be repeated. The packages already on the feed are pushed with the new settings. |
 
 The [common options](#common-options) are also supported.

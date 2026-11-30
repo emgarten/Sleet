@@ -41,9 +41,8 @@
 * Fixed `sleet` failing to start when installed with `dotnet tool install --allow-roll-forward` [Issue](https://github.com/emgarten/Sleet/issues/247)
 * Fixed `sleet delete --reason` not saving the reason in the catalog [Issue](https://github.com/emgarten/Sleet/issues/255)
 * Fixed `sleet download --skip-existing` overwriting files in an incremental backup. `download` now fails instead of reporting an empty backup when `sleet.packageindex.json` is missing
-* `sleet recreate` checks the feed before it changes anything
-  * Stops if the feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example when that file is missing. On object storage, names that differ only by case are distinct files. Before, `recreate` could delete these packages without backing them up
-  * Checks the ID and version inside each downloaded `.nupkg` before deleting the old feed. If the identity can't be read or doesn't match the index, `recreate` stops even with `--force`
+* `sleet recreate` checks the feed before it changes anything, and lists every problem it finds with a fix for each. Use `--force` to recreate the feed anyway
+  * Stops if the feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example when that file is missing. Before, `recreate` deleted those packages without backing them up
   * With `--force`, recreates a feed whose `sleet.settings.json` or `sleet.packageindex.json` can't be read. Before, it failed on these files. The new feed uses the default settings if `sleet.settings.json` can't be read, and `recreate` deletes all packages if `sleet.packageindex.json` can't be read
 * `sleet recreate` upgrades feeds made by Sleet versions older than 2.2.0. Before, it needed `--force` for these feeds, even though their error message said to run `sleet recreate` [Issue](https://github.com/emgarten/Sleet/issues/259)
 * Fixed `sleet recreate` leaving a local feed without its packages when the feed's `baseURI` is different from its `path` [Issue](https://github.com/emgarten/Sleet/issues/257)

@@ -85,13 +85,11 @@ If the new `path` does not already contain a raw copy of the old feed, do not us
 
 ## Recreate safety
 
-`recreate` checks the feed and downloads packages to a cache folder or to `--nupkg-path`. Before deleting the old feed, it reads the ID and version from each downloaded `.nupkg`. If it can't read the identity or it doesn't match the index, the command stops, even with `--force`. Restore the correct archive in storage before trying again.
-
-After these checks, `recreate` destroys the feed, initializes it again, pushes the packages, and validates the result. If it fails after it starts deleting the old feed, Sleet keeps the downloaded nupkgs and prints the folder path. Otherwise it removes its downloads, and the folder too if it created it. `--nupkg-path` must be a new or empty folder outside the feed.
+`recreate` checks the feed, downloads all packages to a cache folder or to `--nupkg-path`, destroys the feed, initializes it again, pushes the packages, and validates the result. If the command fails after packages have been downloaded, Sleet keeps the downloaded nupkgs as a backup and prints the folder path. It deletes them when the command succeeds, or when it stops because a package failed to download, and deletes the folder too if `recreate` created it. `--nupkg-path` must be a new or empty folder outside the feed, because `recreate` pushes every package in it to the new feed.
 
 `recreate` backs up only the packages listed in `sleet.packageindex.json`. Before it uses the folder or changes the feed, it checks for these problems, lists all that it finds, and stops:
 
-- The feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example because the index file is missing or a push was interrupted. On object storage, names that differ only by case are distinct files.
+- The feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example because the index file is missing or a push was interrupted.
 - Packages in `sleet.packageindex.json` are missing their `.nupkg` files.
 - `index.json`, `sleet.settings.json`, or `sleet.packageindex.json` can't be read.
 - The feed has `.symbols.nupkg` files from the removed symbol server. See [remove the symbol server from a feed](symbol-server.md#remove-the-symbol-server-from-a-feed).

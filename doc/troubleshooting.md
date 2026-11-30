@@ -207,7 +207,7 @@ Two commands may have changed the feed at once. Run [validate](commands.md#valid
 Something went wrong when recreating the feed. Feed validation has failed.
 ```
 
-When `recreate` fails after it starts deleting the old feed, it keeps the downloaded packages and prints the folder:
+When `recreate` fails after it has downloaded the packages, it keeps them and prints the folder:
 
 ```text
 Encountered an error while recreating the feed. You may need to manually create the feed and push the nupkgs again. Nupkgs have been saved to: ...
@@ -239,8 +239,6 @@ The feed can't be recreated:
 | `The feed contains 2 symbols packages` | The feed has `.symbols.nupkg` files from the removed symbol server. See [remove the symbol server from a feed](symbol-server.md#remove-the-symbol-server-from-a-feed). |
 
 With `--force`, `recreate` doesn't stop for these problems. It deletes the `.nupkg` files it can't back up, removes the packages whose `.nupkg` files are missing, and replaces the files it can't read. The new feed uses the default [feed settings](feed-settings.md) if `sleet.settings.json` can't be read. If `sleet.packageindex.json` can't be read, `recreate` can't back up any package and deletes all of them.
-
-If `recreate` reports that a downloaded `.nupkg` contains a different package or that its identity can't be read, it hasn't deleted the old feed. Replace that archive with the correct package in storage and retry. `--force` doesn't bypass this check.
 
 If you copy packages out of the feed to keep them, use another folder for `--nupkg-path`. It must be a new or empty folder.
 
