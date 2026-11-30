@@ -27,7 +27,7 @@ This feed has the symbol server enabled. Sleet no longer supports the symbol ser
 Until you [remove the symbol server from the feed](#remove-the-symbol-server-from-a-feed):
 
 - The `symbols/` folder and the symbol server entries in `index.json` stay on the feed, so debuggers can still load symbols for packages pushed with older versions of Sleet.
-- Sleet doesn't add symbols for new packages. `delete` and [retention](retention.md) don't remove symbols files.
+- Sleet doesn't add symbols for new packages. `delete` and [retention](retention.md) don't remove symbols files. After they remove a package that has symbols, older versions of Sleet report the feed as invalid, and can't push that version's symbols package again. Upgrade every Sleet client that uses the feed, or remove the symbol server.
 - `push` skips `.symbols.nupkg` files with a warning.
 - `download` still downloads the `.symbols.nupkg` files that are on the feed.
 - Sleet ignores the `symbolsfeedenabled` [feed setting](feed-settings.md).

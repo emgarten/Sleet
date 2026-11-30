@@ -24,6 +24,10 @@
   * A sub folder is another feed when it has both `index.json` and `sleet.settings.json`. Sleet logs a warning for each one it skips
 * A `badgesenabled` feed setting value other than `true` or `false` now leaves badges off instead of turning them on
 * Removed net8.0 and net9.0 support because .NET 8 and 9 are out of support. Sleet and SleetLib now need .NET 10 or later
+* Upgrade every Sleet client that uses a feed to 8.0. If some clients still use an older version:
+  * `sleet recreate` with an older version removes the gallery. Run `sleet gallery update` to add it back
+  * `sleet recreate` with an older version still leaves a local feed without its packages when the feed's `baseURI` is different from its `path` [Issue](https://github.com/emgarten/Sleet/issues/257)
+  * On a feed that uses the symbol server, older versions report the feed as invalid after 8.0 removes a package that has symbols, and can't push that version's symbols package again. See [symbol server](doc/symbol-server.md#feeds-that-use-the-symbol-server)
 * Updated NuGet.* packages to 8.0.0
 * Removed the symbol server. Embed PDBs in your packages instead. See [symbol server](doc/symbol-server.md)
   * Removed `sleet init --with-symbols` and the `symbolsfeedenabled` feed setting
