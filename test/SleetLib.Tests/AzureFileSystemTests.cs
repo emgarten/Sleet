@@ -121,6 +121,28 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task AzureFileSystem_GetFiles_KeepsBlobNamesWithAColonUnderTheRoot()
+        {
+            using (var cache = new LocalCache())
+            {
+                var fileSystem = AzureUnitTestUtility.CreateFileSystem(cache);
+                AzureUnitTestUtility.CreateBlob(fileSystem.Container, "backup-2026-01-01T00:00:00Z.json");
+                fileSystem.Container
+                    .Setup(c => c.GetBlobsAsync(It.IsAny<GetBlobsOptions>(), It.IsAny<System.Threading.CancellationToken>()))
+                    .Returns(AzureUnitTestUtility.Pages(
+                        new[] { BlobsModelFactory.BlobItem(name: "backup-2026-01-01T00:00:00Z.json") }));
+
+                var files = await fileSystem.GetFiles(NullLogger.Instance, TestContext.Current.CancellationToken);
+
+                files.Select(e => e.EntityUri.AbsoluteUri).Should().BeEquivalentTo(new[]
+                {
+                    "https://account.blob.core.windows.net/feed/backup-2026-01-01T00:00:00Z.json"
+                });
+                fileSystem.Container.Verify(c => c.GetBlobClient("backup-2026-01-01T00:00:00Z.json"), Times.Once());
+            }
+        }
+
+        [Fact]
         public async Task AzureFileSystem_Validate_ReturnsTrueWhenContainerExists()
         {
             using (var cache = new LocalCache())

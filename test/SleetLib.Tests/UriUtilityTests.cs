@@ -22,6 +22,9 @@ namespace SleetLib.Tests
         [InlineData("http://testa.org/a", "blah.json", "http://testa.org/a/blah.json")]
         [InlineData("http://testa.org/a/", "/blah.json", "http://testa.org/a/blah.json")]
         [InlineData("http://testa.org/a/", "/b/blah.json", "http://testa.org/a/b/blah.json")]
+        [InlineData("http://testa.org/a/", "backup-2026-01-01T00:00:00Z.json", "http://testa.org/a/backup-2026-01-01T00:00:00Z.json")]
+        [InlineData("http://testa.org/a/", "c:/blah.json", "http://testa.org/a/c:/blah.json")]
+        [InlineData("http://testa.org/a/", "a:b/blah.json", "http://testa.org/a/a:b/blah.json")]
         public void UriUtility_GetPath(string root, string path, string expected)
         {
             Assert.Equal(expected, UriUtility.GetPath(new Uri(root), path).AbsoluteUri);

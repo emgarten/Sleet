@@ -50,7 +50,23 @@ namespace Sleet
                     var settings = LocalSettings.Load(optionConfigFile.Value(), SettingsUtility.GetPropertyMappings(CmdUtils.FilterNullValues(propertyOptions.Values)));
                     var fileSystem = await Util.CreateFileSystemOrThrow(settings, sourceName.Value(), cache, log);
 
-                    var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalogOption.HasValue(), CmdUtils.FilterNullValues(setSetting.Values), log, CancellationToken.None);
+                    // Init prints a recreate command for an existing feed, it needs the options that select the feed.
+                    // -p values are left out because they can hold secrets.
+                    var feedArguments = new List<string>();
+
+                    if (optionConfigFile.HasValue())
+                    {
+                        feedArguments.Add("-c");
+                        feedArguments.Add(optionConfigFile.Value()!);
+                    }
+
+                    if (sourceName.HasValue())
+                    {
+                        feedArguments.Add("-s");
+                        feedArguments.Add(sourceName.Value()!);
+                    }
+
+                    var success = await InitCommand.RunAsync(settings, fileSystem, enableCatalogOption.HasValue(), CmdUtils.FilterNullValues(setSetting.Values), feedArguments, log, CancellationToken.None);
 
                     return success ? 0 : 1;
                 }

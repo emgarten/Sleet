@@ -225,6 +225,66 @@ namespace Sleet.Azure.Tests
             }
         }
 
+        [AzureFact]
+        public async Task SubFeed_GivenFeedSubPathAndBaseURIWithoutPathVerifyRecreateAndDestroy()
+        {
+            using (var packagesFolder = new TestFolder())
+            await using (var testContext = new AzureTestContext())
+            {
+                // Without a sub folder in path the root is the container, only baseURI ends with the sub path
+                var subFeedName = "testSubFeed";
+                var baseUri = new Uri($"http://tempuri.org/{subFeedName}/");
+                AzureFileSystem CreateFileSystem() => new AzureFileSystem(testContext.LocalCache, testContext.Uri, baseUri, testContext.StorageAccount, testContext.ContainerName, feedSubPath: subFeedName);
+
+                await testContext.InitAsync();
+
+                new TestNupkg("packageA", "1.0.0").Save(packagesFolder.Root);
+                new TestNupkg("packageB", "1.0.0").Save(packagesFolder.Root);
+
+                var result = await InitCommand.RunAsync(testContext.LocalSettings,
+                    CreateFileSystem(),
+                    enableCatalog: true,
+                    log: testContext.Logger,
+                    token: CancellationToken.None);
+
+                result &= await PushCommand.RunAsync(testContext.LocalSettings,
+                    CreateFileSystem(),
+                    new List<string>() { packagesFolder.Root },
+                    force: false,
+                    skipExisting: false,
+                    log: testContext.Logger);
+
+                result &= await RecreateCommand.RunAsync(testContext.LocalSettings,
+                    CreateFileSystem(),
+                    tmpPath: null,
+                    force: false,
+                    log: testContext.Logger);
+
+                result &= await ValidateCommand.RunAsync(testContext.LocalSettings,
+                    CreateFileSystem(),
+                    testContext.Logger);
+
+                result.Should().BeTrue();
+
+                var subFeedRoot = UriUtility.GetPath(testContext.Uri, subFeedName + "/").AbsoluteUri;
+                var files = await GetFiles(testContext.Container);
+                files.Select(e => e.AbsoluteUri).Should().Contain(subFeedRoot + "flatcontainer/packagea/1.0.0/packagea.1.0.0.nupkg");
+                files.Select(e => e.AbsoluteUri).Should().Contain(subFeedRoot + "flatcontainer/packageb/1.0.0/packageb.1.0.0.nupkg");
+
+                result = await DestroyCommand.RunAsync(testContext.LocalSettings,
+                    CreateFileSystem(),
+                    testContext.Logger);
+
+                result.Should().BeTrue();
+
+                // Only the lock blob is left
+                files = await GetFiles(testContext.Container);
+                files.Where(e => !e.AbsoluteUri.EndsWith("/" + AzureFileSystemLock.LockFile, StringComparison.Ordinal)).Should().BeEmpty();
+
+                await testContext.CleanupAsync();
+            }
+        }
+
         /// <summary>
         /// Read all files from a container.
         /// </summary>

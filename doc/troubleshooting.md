@@ -117,7 +117,7 @@ The storage exists, but there's no `index.json` at the feed root. Only `push` an
 https://myaccount.blob.core.windows.net/feed/ is already initialized, and init doesn't change an existing feed. To change its settings, run 'sleet recreate --set catalogenabled:true'.
 ```
 
-`init` ran on a feed that already exists, with settings that the feed doesn't have, and didn't change the feed. To change the settings, run the command from the message. To only turn the gallery on or off, run [gallery update](commands.md#gallery-update) or [gallery remove](commands.md#gallery-remove) instead, which don't rebuild the feed. To keep the feed's current settings, remove those settings from the `init` command. See [settings and init](feed-settings.md#settings-and-init).
+`init` ran on a feed that already exists, with settings that the feed doesn't have, and didn't change the feed. To change the settings, run the command from the message. It has the `-c` and `-s` options that you passed to `init`, but not `-p` properties, because they can hold secrets, so add those yourself. To only turn the gallery on or off, run [gallery update](commands.md#gallery-update) or [gallery remove](commands.md#gallery-remove) instead, which don't rebuild the feed. To keep the feed's current settings, remove those settings from the `init` command. See [settings and init](feed-settings.md#settings-and-init).
 
 ### Unable to use feed
 
@@ -240,7 +240,7 @@ The feed can't be recreated:
 
 With `--force`, `recreate` doesn't stop for these problems. It deletes the `.nupkg` files it can't back up, removes the packages whose `.nupkg` files are missing, and replaces the files it can't read. The new feed uses the default [feed settings](feed-settings.md) if `sleet.settings.json` can't be read. If `sleet.packageindex.json` can't be read, `recreate` can't back up any package and deletes all of them.
 
-If you copy packages out of the feed to keep them, don't pass that folder to `--nupkg-path`, because `recreate` deletes that folder when it succeeds.
+If you copy packages out of the feed to keep them, use another folder for `--nupkg-path`. It must be a new or empty folder.
 
 `recreate` keeps other feeds in sub folders of the feed and doesn't list their `.nupkg` files. If the listed files are in a sub folder that holds another feed, that feed is missing its `index.json` or `sleet.settings.json`, so `recreate` would delete it. See [destroy](commands.md#destroy).
 

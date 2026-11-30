@@ -28,6 +28,8 @@ namespace Sleet
             // Check the settings before the feed is read or changed
             var values = FeedSettingsUtility.ParseAndValidateSettingValues(setSettings);
 
+            var nupkgPath = string.IsNullOrEmpty(tmpPath) ? null : GetNupkgPath(source, tmpPath!);
+
             var success = true;
             var cleanNupkgs = true;
 
@@ -55,13 +57,16 @@ namespace Sleet
 
                 // Use the tmp path if provided
                 LocalCache localCache;
-                if (string.IsNullOrEmpty(tmpPath))
+                var keepNupkgFolder = false;
+                if (nupkgPath == null)
                 {
                     localCache = new LocalCache();
                 }
                 else
                 {
-                    localCache = new LocalCache(tmpPath);
+                    // The folder is empty, so its contents are the downloaded nupkgs. Keep a folder that already existed.
+                    keepNupkgFolder = Directory.Exists(nupkgPath);
+                    localCache = new LocalCache(nupkgPath);
                 }
 
                 try
@@ -132,7 +137,15 @@ namespace Sleet
                     {
                         // Delete downloaded nupkgs
                         log.LogInformation($"Removing local nupkgs from {localCache.Root.FullName}");
-                        localCache.Dispose();
+
+                        if (keepNupkgFolder)
+                        {
+                            DeleteContents(localCache.Root, log);
+                        }
+                        else
+                        {
+                            localCache.Dispose();
+                        }
                     }
                     else
                     {
@@ -330,6 +343,68 @@ namespace Sleet
             }
 
             return new FeedCheckResult(feedSettings, canReadPackageIndex: packageIndexError == null);
+        }
+
+        /// <summary>
+        /// Full path of the --nupkg-path folder. Recreate pushes every nupkg in the folder to the new feed and deletes the folder's
+        /// contents when it's done, and destroy deletes a folder inside of a local feed. Only a new or empty folder outside of the feed is allowed.
+        /// </summary>
+        private static string GetNupkgPath(ISleetFileSystem source, string path)
+        {
+            var fullPath = Path.GetFullPath(path);
+
+            if (source is PhysicalFileSystem physicalFileSystem)
+            {
+                var feedPath = physicalFileSystem.LocalRoot;
+
+                if (IsSameOrUnder(fullPath, feedPath) || IsSameOrUnder(feedPath, fullPath))
+                {
+                    throw new ArgumentException($"--nupkg-path can't be in the feed folder or contain it: {fullPath}");
+                }
+            }
+
+            if (File.Exists(fullPath) || (Directory.Exists(fullPath) && Directory.EnumerateFileSystemEntries(fullPath).Any()))
+            {
+                throw new ArgumentException($"--nupkg-path must be a new or empty folder, because recreate pushes every package in it to the new feed: {fullPath}");
+            }
+
+            return fullPath;
+        }
+
+        /// <summary>
+        /// True if path is the folder or a path inside of it. Case is ignored, a false match only rejects the path.
+        /// </summary>
+        private static bool IsSameOrUnder(string path, string folder)
+        {
+            return EnsureTrailingSeparator(path).StartsWith(EnsureTrailingSeparator(folder), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string EnsureTrailingSeparator(string path)
+        {
+            return path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        }
+
+        /// <summary>
+        /// Delete everything in the folder and keep the folder.
+        /// </summary>
+        private static void DeleteContents(DirectoryInfo folder, ILogger log)
+        {
+            try
+            {
+                foreach (var dir in folder.EnumerateDirectories())
+                {
+                    dir.Delete(recursive: true);
+                }
+
+                foreach (var file in folder.EnumerateFiles())
+                {
+                    file.Delete();
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log.LogWarning($"Unable to remove local nupkgs from {folder.FullName}: {ex.Message}");
+            }
         }
 
         /// <summary>

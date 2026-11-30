@@ -52,4 +52,4 @@ sleet recreate --force
 ```
 
 > [!WARNING]
-> `--force` also makes `recreate` continue past the other problems it lists, and past errors such as a package that fails to download. If it lists other problems, see [recreate fails](troubleshooting.md#recreate-fails) before you use `--force`. Keep the backup until you've checked the new feed. Don't pass the backup folder to `--nupkg-path`, because `recreate` deletes that folder when it succeeds.
+> `--force` also makes `recreate` continue past the other problems it lists, and past errors such as a package that fails to download. If it lists other problems, see [recreate fails](troubleshooting.md#recreate-fails) before you use `--force`. Keep the backup until you've checked the new feed. Don't pass the backup folder to `--nupkg-path`, it must be a new or empty folder.

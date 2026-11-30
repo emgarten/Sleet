@@ -57,7 +57,20 @@ namespace Sleet
                     parts.Add(relativePaths[i].Trim(_dirChars));
                 }
             }
-            var combined = new Uri(EnsureTrailingSlash(root), string.Join("/", parts));
+
+            var relativePath = string.Join("/", parts);
+
+            // Uri reads a colon before the first slash as a scheme or a drive letter, for example in a file named
+            // backup-2026-01-01T00:00:00Z.json. A ./ prefix keeps the path relative to the root.
+            var colon = relativePath.IndexOf(':');
+            var separator = relativePath.IndexOfAny(_dirChars);
+
+            if (colon >= 0 && (separator < 0 || colon < separator))
+            {
+                relativePath = "./" + relativePath;
+            }
+
+            var combined = new Uri(EnsureTrailingSlash(root), relativePath);
             return combined;
         }
 

@@ -83,7 +83,7 @@ If the new `path` does not already contain a raw copy of the old feed, do not us
 
 ## Recreate safety
 
-`recreate` checks the feed, downloads all packages to a cache folder or to `--nupkg-path`, destroys the feed, initializes it again, pushes the packages, and validates the result. If the command fails after packages have been downloaded, Sleet keeps the downloaded nupkgs as a backup and prints the folder path. It deletes the folder when the command succeeds, or when it stops because a package failed to download. Use a new or empty folder for `--nupkg-path`, because `recreate` also pushes every package in it to the new feed.
+`recreate` checks the feed, downloads all packages to a cache folder or to `--nupkg-path`, destroys the feed, initializes it again, pushes the packages, and validates the result. If the command fails after packages have been downloaded, Sleet keeps the downloaded nupkgs as a backup and prints the folder path. It deletes them when the command succeeds, or when it stops because a package failed to download, and deletes the folder too if `recreate` created it. `--nupkg-path` must be a new or empty folder outside the feed, because `recreate` pushes every package in it to the new feed.
 
 `recreate` backs up only the packages listed in `sleet.packageindex.json`. Before it uses the folder or changes the feed, it checks for these problems, lists all that it finds, and stops:
 
