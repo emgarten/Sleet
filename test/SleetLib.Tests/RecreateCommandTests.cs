@@ -62,6 +62,9 @@ namespace SleetLib.Tests
                 var packageB = new TestNupkg("b", "2.0.0-beta+blah");
                 packageA.Save(packagesFolder.Root);
                 packageB.Save(packagesFolder.Root);
+                // A regular package published under a build artifact name. Its canonical backup name ends in .symbols.nupkg.
+                var packageC = new TestNupkg("c", "1.0.0-rc.symbols").Save(packagesFolder.Root);
+                File.Move(packageC.FullName, Path.Combine(packagesFolder.Root, "build.nupkg"));
 
                 await PushCommand.RunAsync(settings, fileSystem, new List<string>() { packagesFolder }, false, false, log);
 
@@ -83,7 +86,7 @@ namespace SleetLib.Tests
                 Directory.Exists(outputFolder).Should().BeTrue();
                 Directory.EnumerateFileSystemEntries(outputFolder).Should().BeEmpty();
 
-                finalPackages.Should().BeEquivalentTo(new string[] { "a.1.0.0.nupkg", "b.2.0.0-beta.nupkg" });
+                finalPackages.Should().BeEquivalentTo(new string[] { "a.1.0.0.nupkg", "b.2.0.0-beta.nupkg", "c.1.0.0-rc.symbols.nupkg" });
             }
         }
 
@@ -144,6 +147,38 @@ namespace SleetLib.Tests
 
                 success.Should().BeTrue();
             }
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public async Task GivenAnUnrestorableArchiveVerifyRecreateLeavesTheFeedIntact(bool corruptArchive, bool force)
+        {
+            using var packages = new TestFolder();
+            using var target = new TestFolder();
+            using var cache = new LocalCache();
+            var token = TestContext.Current.CancellationToken;
+            var settings = new LocalSettings();
+            var source = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+            var log = new TestLogger();
+
+            var package = new TestNupkg("a", "1.0.0").Save(packages.Root);
+            (await PushCommand.RunAsync(settings, source, [package.FullName], force: false, skipExisting: false, log)).Should().BeTrue();
+            var index = Path.Combine(target.Root, "index.json");
+            var indexBefore = await File.ReadAllBytesAsync(index, token);
+            var stored = Path.Combine(target.Root, "flatcontainer", "a", "1.0.0", "a.1.0.0.nupkg");
+            var bytes = corruptArchive ? new byte[] { 1, 2, 3 }
+                : await File.ReadAllBytesAsync(new TestNupkg("b", "2.0.0").Save(packages.Root).FullName, token);
+            await File.WriteAllBytesAsync(stored, bytes, token);
+
+            var success = await RecreateCommand.RunAsync(settings, source, tmpPath: null, force, log);
+
+            success.Should().BeFalse();
+            log.GetMessages(NuGet.Common.LogLevel.Error).Should().Contain("a.1.0.0.nupkg");
+            (await File.ReadAllBytesAsync(index, token)).Should().Equal(indexBefore);
+            (await File.ReadAllBytesAsync(stored, token)).Should().Equal(bytes);
         }
 
         [Fact]

@@ -43,7 +43,7 @@ namespace Sleet
                         await UpgradeUtility.EnsureCompatibility(source, log, token);
                     }
 
-                    success = await DownloadPackages(settings, source, outputPath, ignoreErrors, log, token);
+                    success = await DownloadPackages(settings, source, outputPath, ignoreErrors, skipExisting, log, token);
                 }
                 finally
                 {
@@ -104,6 +104,12 @@ namespace Sleet
 
             // Find all packages
             var packageIndex = new PackageIndex(context);
+            if (!await packageIndex.File.ExistsWithFetch(log, token))
+            {
+                log.LogError("Cannot back up the feed: sleet.packageindex.json is missing. Restore the index or copy the package files directly from storage.");
+                return false;
+            }
+
             var flatContainer = new FlatContainer(context);
             var packageSets = await packageIndex.GetPackageSetsAsync();
 
@@ -179,6 +185,12 @@ namespace Sleet
             {
                 await log.LogAsync(LogLevel.Error, $"Unable to download {package.Id} {package.Version.ToNormalizedString()}, the file path is outside of the output folder.");
                 return false;
+            }
+
+            if (skipExisting && File.Exists(outputNupkgPath))
+            {
+                await log.LogAsync(LogLevel.Information, $"Skipping existing package: {outputNupkgPath}");
+                return true;
             }
 
             await log.LogAsync(LogLevel.Information, $"Downloading {outputNupkgPath}");

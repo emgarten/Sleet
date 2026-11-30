@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
 using Newtonsoft.Json;
 using NuGet.Common;
 using NuGet.Packaging.Core;
@@ -71,7 +72,7 @@ namespace Sleet
 
                 try
                 {
-                    // With force an unreadable package index leaves nothing to download, the packages are removed.
+                    // A missing or unreadable package index leaves nothing to download.
                     if (feed.CanReadPackageIndex)
                     {
                         // Symbols packages are not supported and cannot be pushed to the new feed.
@@ -80,6 +81,11 @@ namespace Sleet
                         if (!force && !downloadSuccess)
                         {
                             log.LogError("Unable to recreate the feed due to errors download packages. Use --force to skip this check.");
+                            return false;
+                        }
+
+                        if (!CanRestorePackages(localCache.Root, log))
+                        {
                             return false;
                         }
                     }
@@ -252,14 +258,16 @@ namespace Sleet
             var nestedFeeds = NestedFeedUtility.GetNestedFeedRoots(source.BaseURI, feedFiles.Select(e => e.EntityUri));
 
             // Other feeds in sub folders are not deleted, their packages are not part of this feed.
+            // NuGet ids are case insensitive, but blob and object keys are not.
+            var pathComparer = source is PhysicalFileSystem ? PathUtility.GetStringComparerBasedOnOS() : StringComparer.Ordinal;
             var nupkgPaths = feedFiles
                 .Where(e => !NestedFeedUtility.IsInNestedFeed(e.EntityUri, nestedFeeds))
                 .Select(e => e.EntityUri.AbsoluteUri)
                 .Where(e => e.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                .ToHashSet(pathComparer);
 
             var packagePaths = packageSets.Packages.Index.Select(e => FlatContainer.GetNupkgPath(context, e).AbsoluteUri).ToList();
-            var indexedPaths = new HashSet<string>(packagePaths, StringComparer.OrdinalIgnoreCase);
+            var indexedPaths = new HashSet<string>(packagePaths, pathComparer);
             indexedPaths.UnionWith(packageSets.Symbols.Index.Select(e => GetSymbolsNupkgPath(source, e).AbsoluteUri));
 
             var unindexedPaths = nupkgPaths.Where(e => !indexedPaths.Contains(e)).OrderBy(e => e, StringComparer.Ordinal).ToList();
@@ -342,7 +350,35 @@ namespace Sleet
                 return null;
             }
 
-            return new FeedCheckResult(feedSettings, canReadPackageIndex: packageIndexError == null);
+            return new FeedCheckResult(feedSettings, canReadPackageIndex: hasPackageIndex && packageIndexError == null);
+        }
+
+        private static bool CanRestorePackages(DirectoryInfo backup, ILogger log)
+        {
+            foreach (var file in backup.EnumerateFiles("*.nupkg", SearchOption.AllDirectories))
+            {
+                PackageInput package;
+                try
+                {
+                    package = PackageInput.Create(file.FullName);
+                }
+                catch (Exception ex) when (ex is InvalidDataException or PackagingException or XmlException or ArgumentException or FormatException)
+                {
+                    log.LogError($"Cannot read the package identity from {file.Name}: {ex.Message} Restore the correct .nupkg before recreating the feed.");
+                    return false;
+                }
+
+                // Download names the backup from the index. Push uses the identity inside the archive instead.
+                var identity = package.Identity;
+                if (!StringComparer.OrdinalIgnoreCase.Equals(file.Directory!.Name, identity.Id)
+                    || !StringComparer.OrdinalIgnoreCase.Equals(file.Name, FlatContainer.GetNupkgFileName(identity)))
+                {
+                    log.LogError($"The archive downloaded as {file.Name} contains {identity}, not the indexed package. Restore the correct .nupkg before recreating the feed.");
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -442,7 +478,7 @@ namespace Sleet
             public FeedSettings Settings { get; }
 
             /// <summary>
-            /// False if sleet.packageindex.json exists but can't be read. A missing file is read as an empty feed.
+            /// False if sleet.packageindex.json is missing or can't be read.
             /// </summary>
             public bool CanReadPackageIndex { get; }
         }

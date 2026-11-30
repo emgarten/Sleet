@@ -118,7 +118,7 @@ Pushing a version that is already on the feed fails with `Package already exists
 
 Sleet doesn't expand wildcards such as `*.nupkg`. Pass a folder instead. Some shells expand wildcards before Sleet runs, which works, but a folder is portable across shells and operating systems.
 
-Sleet skips `.symbols.nupkg` and `.snupkg` files with a warning, because it no longer has a [symbol server](symbol-server.md). Embed PDBs in the main package instead.
+Sleet skips legacy `.symbols.nupkg` and `.snupkg` files with a warning, because it no longer has a [symbol server](symbol-server.md). Embed PDBs in the main package instead. A regular package is not skipped when `.symbols` is part of its version, for example `MyPackage.1.0.0-rc.symbols.nupkg`.
 
 If [retention](retention.md) is set up on the feed, push removes old versions of the package ids it pushed. It never removes the packages it just pushed.
 
@@ -233,8 +233,8 @@ sleet recreate [options]
 
 | Option | Description |
 | --- | --- |
-| `--nupkg-path` | Folder to keep the downloaded packages in during the rebuild. By default a temporary folder is used. It must be a new or empty folder outside the feed, because every package in it is pushed to the new feed. When the command succeeds the downloaded packages are deleted, and so is the folder if `recreate` created it. They're kept as a backup if the command fails after the packages are downloaded. See [recreate safety](backup-migration.md#recreate-safety). |
-| `-f`, `--force` | Continue past errors while recreating the feed, and skip the check that the feed was created by a compatible version of Sleet. Required to remove `.symbols.nupkg` files left by the [symbol server](symbol-server.md#remove-the-symbol-server-from-a-feed), and to recreate a feed that has other packages `recreate` can't back up, or feed files it can't read. `recreate` deletes those packages and replaces those files. See [recreate safety](backup-migration.md#recreate-safety). |
+| `--nupkg-path` | New or empty folder outside the feed for the downloaded packages. By default a temporary folder is used. The downloads are kept as a backup if the command fails after it starts deleting the old feed. Otherwise they are deleted, along with the folder if `recreate` created it. See [recreate safety](backup-migration.md#recreate-safety). |
+| `-f`, `--force` | Skip the client-version check, discard unindexed, missing, or legacy [symbol packages](symbol-server.md#remove-the-symbol-server-from-a-feed), and replace unreadable feed settings or indexes. This does not bypass the identity check on downloaded packages. See [recreate safety](backup-migration.md#recreate-safety). |
 | `--set` | Change a [feed setting](feed-settings.md) on the recreated feed, in the form `{key}:{value}`. Can be repeated. The packages already on the feed are pushed with the new settings. |
 
 The [common options](#common-options) are also supported.

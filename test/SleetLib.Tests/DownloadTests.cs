@@ -98,6 +98,54 @@ namespace SleetLib.Tests
         }
 
         [Fact]
+        public async Task GivenAMissingPackageIndexVerifyDownloadDoesNotReportAnEmptyBackup()
+        {
+            using var packages = new TestFolder();
+            using var target = new TestFolder();
+            using var backup = new TestFolder();
+            using var cache = new LocalCache();
+            var settings = new LocalSettings();
+            var source = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+            var log = new TestLogger();
+
+            var package = new TestNupkg("a", "1.0.0").Save(packages.Root);
+            (await PushCommand.RunAsync(settings, source, [package.FullName], force: false, skipExisting: false, log)).Should().BeTrue();
+            File.Delete(Path.Combine(target.Root, "sleet.packageindex.json"));
+
+            (await DownloadCommand.RunAsync(settings, source, backup.Root, ignoreErrors: false, log)).Should().BeFalse();
+            log.GetMessages(NuGet.Common.LogLevel.Error).Should().Contain("sleet.packageindex.json");
+            Directory.EnumerateFileSystemEntries(backup.Root).Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task GivenAnIncrementalBackupVerifyDownloadKeepsExistingPackagesAndAddsMissingOnes()
+        {
+            using var packages = new TestFolder();
+            using var target = new TestFolder();
+            using var backup = new TestFolder();
+            using var cache = new LocalCache();
+            var token = TestContext.Current.CancellationToken;
+            var settings = new LocalSettings();
+            var source = new PhysicalFileSystem(cache, UriUtility.CreateUri(target.Root));
+            var log = new TestLogger();
+
+            var original = new TestNupkg("a", "1.0.0");
+            var saved = original.Save(Directory.CreateDirectory(Path.Combine(backup.Root, "a")).FullName);
+            var originalBytes = await File.ReadAllBytesAsync(saved.FullName, token);
+            original.Nuspec.Description = "Replacement build of the same version";
+            original.Save(packages.Root);
+            var added = new TestNupkg("b", "2.0.0").Save(packages.Root);
+            (await PushCommand.RunAsync(settings, source, [packages.Root], force: false, skipExisting: false, log)).Should().BeTrue();
+
+            var success = await DownloadCommand.RunAsync(settings, source, backup.Root, ignoreErrors: false, noLock: false, skipExisting: true, log);
+
+            success.Should().BeTrue();
+            (await File.ReadAllBytesAsync(saved.FullName, token)).Should().Equal(originalBytes);
+            (await File.ReadAllBytesAsync(Path.Combine(backup.Root, "b", "b.2.0.0.nupkg"), token))
+                .Should().Equal(await File.ReadAllBytesAsync(added.FullName, token));
+        }
+
+        [Fact]
         public async Task GivenThatTheFeedHasMissingPackagesVerifyExistingPackagesAreDownloaded()
         {
             using (var packagesFolder = new TestFolder())

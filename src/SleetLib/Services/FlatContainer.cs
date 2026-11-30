@@ -77,10 +77,12 @@ namespace Sleet
 
         public static Uri GetNupkgPath(SleetContext context, PackageIdentity package)
         {
-            var id = package.Id;
-            var version = package.Version.ToIdentityString();
+            return context.Source.GetPath($"/flatcontainer/{package.Id}/{package.Version.ToIdentityString()}/{GetNupkgFileName(package)}".ToLowerInvariant());
+        }
 
-            return context.Source.GetPath($"/flatcontainer/{id}/{version}/{id}.{version}.nupkg".ToLowerInvariant());
+        internal static string GetNupkgFileName(PackageIdentity package)
+        {
+            return $"{package.Id}.{package.Version.ToIdentityString()}.nupkg";
         }
 
         public Uri GetIconPath(PackageIdentity package)

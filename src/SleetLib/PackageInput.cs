@@ -201,17 +201,19 @@ namespace Sleet
         {
             using (var reader = new PackageArchiveReader(file))
             {
-                return new PackageInput(file, IsSymbolsPackagePath(file), reader.NuspecReader);
+                var nuspec = reader.NuspecReader;
+                return new PackageInput(file, IsSymbolsPackagePath(file, nuspec), nuspec);
             }
         }
 
         /// <summary>
-        /// True if the file name ends with .symbols.nupkg or .snupkg
+        /// A legacy symbols package has an extra .symbols suffix, not one that is part of its version.
         /// </summary>
-        private static bool IsSymbolsPackagePath(string path)
+        private static bool IsSymbolsPackagePath(string path, NuspecReader nuspec)
         {
-            return path.EndsWith(".symbols.nupkg", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith(".snupkg", StringComparison.OrdinalIgnoreCase);
+            return path.EndsWith(".snupkg", StringComparison.OrdinalIgnoreCase)
+                || (path.EndsWith(".symbols.nupkg", StringComparison.OrdinalIgnoreCase)
+                    && !StringComparer.OrdinalIgnoreCase.Equals(Path.GetFileName(path), FlatContainer.GetNupkgFileName(nuspec.GetIdentity())));
         }
 
         /// <summary>
