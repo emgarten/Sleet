@@ -40,7 +40,8 @@ jobs:
       with:
         user: emgarten
     - name: Publish
-      run: dotnet nuget push "artifacts/nupkgs/*.nupkg" --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json
+      # On Windows, dotnet nuget push wildcards need backslashes. With / it finds no files.
+      run: dotnet nuget push "artifacts\nupkgs\*.nupkg" --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json
       shell: pwsh
       env:
         NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
