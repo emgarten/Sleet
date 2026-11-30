@@ -44,6 +44,7 @@
   * `sleet destroy` and `sleet recreate` no longer log `Failed to upload` retry warnings on Azure feeds that set `baseURI`
 * `sleet recreate --nupkg-path` must now be a new or empty folder outside the feed, and `recreate` only deletes the folder if it created it. Before, a folder inside a local feed made `recreate` delete every package in the feed, and with a folder that had other files, `recreate` pushed the `.nupkg` files in it to the feed, then deleted the folder and everything in it
 * Fixed `sleet recreate` failing, and `sleet destroy` deleting almost none of the feed's files, on Azure feeds that set the sub folder with `feedSubPath` instead of in `path`
+* Fixed `sleet destroy` and `sleet recreate` failing on S3 feeds that have a file or folder at the root of the feed with a colon in its name, such as `backup-2026-01-01T00:00:00Z.json`
 * Added a `provider` setting for `s3` feeds hosted on S3 compatible storage
   * `aws` (default), `r2` for Cloudflare R2, `gcs` for Google Cloud Storage, and `self-hosted` for S3 servers you run yourself, such as MinIO and RustFS
   * `sleet create-config --provider <name>` creates a config template for the service
