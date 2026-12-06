@@ -131,10 +131,8 @@ For other storage backends see the [documentation](#documentation).
 | `recreate` | Rebuild a feed from its packages |
 | `unlock` | Show and remove a stuck feed lock |
 | `feed-settings` | Read or modify feed settings |
-| `retention prune` | Apply package retention rules |
-| `retention settings` | Configure package retention limits |
-| `gallery update` | Add or update the package gallery on a feed |
-| `gallery remove` | Remove the package gallery from a feed |
+| `retention` | Configure and apply package retention rules |
+| `gallery` | Manage the package gallery on a feed |
 
 See [commands](doc/commands.md) for full details and options.
 
