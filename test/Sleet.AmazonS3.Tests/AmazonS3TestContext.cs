@@ -67,6 +67,11 @@ namespace Sleet.AmazonS3.Tests
         /// </summary>
         public static AmazonS3Client CreateClient()
         {
+            if (IsGoogleCloudStorage)
+            {
+                return new GoogleCloudStorageTestClient(AccessKeyId, SecretAccessKey, CreateConfig());
+            }
+
             return new AmazonS3Client(AccessKeyId, SecretAccessKey, CreateConfig());
         }
 
