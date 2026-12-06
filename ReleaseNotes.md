@@ -1,103 +1,28 @@
 # Release Notes
 
 ## 8.0.0
-* Added a package gallery written to `index.html` at the root of the feed
-  * Browse and filter packages, then drill down to a package's versions and a single version's details, dependencies, and readme
-  * Readmes render as markdown, including GitHub tables, task lists, and alerts. HTML and script links in a readme are not rendered
-  * Readme images load only after selecting **Show images**, unless they're under the feed's URL or from the badge hosts that nuget.org allows
-  * The page only runs its own scripts. CDN features that rewrite scripts, such as Cloudflare Rocket Loader, must be off for the feed
-  * Every view is linkable, for example `index.html#package/Newtonsoft.Json/13.0.3`
-  * Links to the gallery show a title and description in apps that preview links, such as Slack, Discord, and Teams
-  * Dark mode by default, with a light mode toggle in the header
-  * Visual Studio links packages to their gallery page on feeds served over https
-  * Azure and S3 feeds store `index.html` gzipped, the same as JSON files. S3 feeds follow the `compress` setting
-  * Run `sleet gallery update` to add the gallery to an existing feed, or to replace it with the gallery from the running version of Sleet, without recreating the feed
-  * Run `sleet gallery remove` to remove the gallery from a feed, or create a new feed without it with `sleet init --set galleryenabled:false`. See [gallery docs](doc/gallery.md)
-  * A custom `index.html` can be used instead. Creating the feed and pushing don't overwrite it, but `sleet gallery update` replaces it
-* Added `--set key:value` to `sleet init` and `sleet recreate` to choose [feed settings](doc/feed-settings.md) when a feed is created or rebuilt. Can be repeated, and checks keys and values before changing the feed
-* `sleet feed-settings --set` now only accepts the feed setting keys that Sleet uses, and checks their values, like `init` and `recreate`. Before, a misspelled key was saved and had no effect. `--unset` still removes any key [Issue](https://github.com/emgarten/Sleet/issues/260)
-* `sleet feed-settings` only says to run `sleet recreate` when a change needs it, such as turning the catalog on or off, and names those settings. Turning the gallery on or off names the `sleet gallery` command to run instead [Issue](https://github.com/emgarten/Sleet/issues/267)
-* `sleet init` no longer changes a feed that already exists. Before, it turned the catalog off and pointed search back to the static search files [Issue](https://github.com/emgarten/Sleet/issues/251)
-  * With no settings, or only settings that the feed already has, it prints that the feed is already initialized and succeeds
-  * With other settings it fails without changing the feed, and prints the `sleet recreate --set` command that changes them, with the `-c` and `-s` options passed to `init`
-* `sleet destroy` and `sleet recreate` keep other feeds in sub folders of the feed. Before, they deleted them, for example the feeds in sub folders of a container or bucket that has a feed at its root [Issue](https://github.com/emgarten/Sleet/issues/256)
-  * A sub folder is another feed when it has both `index.json` and `sleet.settings.json`. Sleet logs a warning for each one it skips
-* A `badgesenabled` feed setting value other than `true` or `false` now leaves badges off instead of turning them on
-* Removed net8.0 and net9.0 support because .NET 8 and 9 are out of support. Sleet and SleetLib now need .NET 10 or later
-* Upgrade every Sleet client that uses a feed to 8.0. If some clients still use an older version:
-  * `sleet recreate` with an older version removes the gallery. Run `sleet gallery update` to add it back
-  * `sleet recreate` with an older version still leaves a local feed without its packages when the feed's `baseURI` is different from its `path` [Issue](https://github.com/emgarten/Sleet/issues/257)
-  * On a feed that uses the symbol server, older versions report the feed as invalid after 8.0 removes a package that has symbols, and can't push that version's symbols package again. See [symbol server](doc/symbol-server.md#feeds-that-use-the-symbol-server)
-* Updated NuGet.* packages to 8.0.0
-* Removed the symbol server. Embed PDBs in your packages instead. See [symbol server](doc/symbol-server.md)
-  * Removed `sleet init --with-symbols` and the `symbolsfeedenabled` feed setting
-  * `sleet push` skips `.symbols.nupkg` and `.snupkg` files with a warning
-  * Feeds that use the symbol server keep working and show a warning. Files under `symbols/` are no longer updated
-  * `sleet recreate` removes the symbol server from a feed. If the feed has `.symbols.nupkg` files, back them up with `sleet download` and run `sleet recreate --force`
-  * `sleet download` still downloads `.symbols.nupkg` files
-  * Removed the symbols APIs from SleetLib. `InitCommand.RunAsync` no longer takes `enableSymbols`
-  * SleetLib no longer depends on Microsoft.DiaSymReader.PortablePdb
-* Updated System.Security.Cryptography.Pkcs to 11.0.0 to address advisories GHSA-2fmv-rv2c-59x7 and GHSA-846f-f764-76mx
-* Fixed `sleet` failing to start when installed with `dotnet tool install --allow-roll-forward` [Issue](https://github.com/emgarten/Sleet/issues/247)
+* Added a [package gallery](doc/gallery.md) at the root of the feed with package search, version details, dependencies, and readmes
+  * Run `sleet gallery update` to add it to an existing feed, or `sleet gallery remove` to remove it
+* Removed .NET 8 and 9 support. Sleet and SleetLib now require .NET 10 or later
+* Removed the symbol server, symbols APIs in SleetLib, and `sleet init --with-symbols`. Embed PDBs in your packages instead. See [symbol server migration](doc/symbol-server.md)
+  * Existing feeds still work, but symbols are no longer updated. Back up symbols packages with `sleet download` before removing them with `sleet recreate --force`
+* Upgrade all Sleet clients that share a feed to 8.0 to avoid older clients removing the gallery, conflicting with symbol server changes, or bypassing the improved S3 feed lock
+* Added `--set key:value` to `sleet init` and `sleet recreate` for [feed settings](doc/feed-settings.md). `sleet feed-settings --set` now rejects unknown keys and invalid values
+* `sleet init` no longer changes existing feeds. Use `sleet recreate --set` to change settings that require rebuilding the feed [Issue](https://github.com/emgarten/Sleet/issues/251)
+* Added support for [Cloudflare R2](doc/feed-type-cloudflare.md), [Google Cloud Storage](doc/feed-type-gcs.md), and self-hosted S3 storage with the `provider` setting and `sleet create-config --provider`
+* Improved S3 compatible storage configuration with `forcePathStyle`, `checksumMode`, and support for a signing `region` and default AWS credentials with `serviceURL`. `path` is no longer required with `serviceURL`
+* Fixed S3 bucket creation and missing-package responses that caused restore failures and Visual Studio credential prompts. Newly created public AWS buckets also allow public listing; existing buckets are unchanged. See [S3 bucket permissions](doc/feed-type-s3.md#fix-403-responses-for-missing-packages)
+* Fixed concurrent clients acquiring the same S3 feed lock on services that support conditional writes [Issue](https://github.com/emgarten/Sleet/issues/252)
+* Added `sleet unlock` to inspect and remove stuck local and S3 feed locks, with `--lock-id` and `--older-than` safeguards. See [feed locking](doc/locking.md#remove-a-stuck-lock)
+* `sleet recreate` now checks for problems before changing the feed, preventing loss of packages missing from the package index. `--force` bypasses these checks and can discard packages
+* `sleet recreate --nupkg-path` now requires a new or empty folder outside the feed and preserves folders it did not create
+* Fixed package loss when recreating local feeds with a separate `baseURI`, and preserved nested feeds during `destroy` and `recreate` [Issue](https://github.com/emgarten/Sleet/issues/257) [Issue](https://github.com/emgarten/Sleet/issues/256)
+* Fixed `destroy` and `recreate` on Azure feeds using `feedSubPath` and S3 feeds with colons in file names
+* Rejected invalid package ids that could overwrite feed files or write packages outside the download folder
+* Updated System.Security.Cryptography.Pkcs to address advisories GHSA-2fmv-rv2c-59x7 and GHSA-846f-f764-76mx
+* Fixed Sleet failing to start when installed with `dotnet tool install --allow-roll-forward` [Issue](https://github.com/emgarten/Sleet/issues/247)
 * Fixed `sleet delete --reason` not saving the reason in the catalog [Issue](https://github.com/emgarten/Sleet/issues/255)
-* `sleet recreate` checks the feed before it changes anything, and lists every problem it finds with a fix for each. Use `--force` to recreate the feed anyway
-  * Stops if the feed has `.nupkg` files that aren't in `sleet.packageindex.json`, for example when that file is missing. Before, `recreate` deleted those packages without backing them up
-  * With `--force`, recreates a feed whose `sleet.settings.json` or `sleet.packageindex.json` can't be read. Before, it failed on these files. The new feed uses the default settings if `sleet.settings.json` can't be read, and `recreate` deletes all packages if `sleet.packageindex.json` can't be read
-* `sleet recreate` upgrades feeds made by Sleet versions older than 2.2.0. Before, it needed `--force` for these feeds, even though their error message said to run `sleet recreate` [Issue](https://github.com/emgarten/Sleet/issues/259)
-* Fixed `sleet recreate` leaving a local feed without its packages when the feed's `baseURI` is different from its `path` [Issue](https://github.com/emgarten/Sleet/issues/257)
-  * `sleet destroy` and `sleet recreate` no longer log `Failed to upload` retry warnings on Azure feeds that set `baseURI`
-* `sleet recreate --nupkg-path` must now be a new or empty folder outside the feed, and `recreate` only deletes the folder if it created it. Before, a folder inside a local feed made `recreate` delete every package in the feed, and with a folder that had other files, `recreate` pushed the `.nupkg` files in it to the feed, then deleted the folder and everything in it
-* Fixed `sleet recreate` failing, and `sleet destroy` deleting almost none of the feed's files, on Azure feeds that set the sub folder with `feedSubPath` instead of in `path`
-* Fixed `sleet destroy` and `sleet recreate` failing on S3 feeds that have a file or folder at the root of the feed with a colon in its name, such as `backup-2026-01-01T00:00:00Z.json`
-* Added a `provider` setting for `s3` feeds hosted on S3 compatible storage
-  * `aws` (default), `r2` for Cloudflare R2, `gcs` for Google Cloud Storage, and `self-hosted` for S3 servers you run yourself, such as MinIO and RustFS
-  * `sleet create-config --provider <name>` creates a config template for the service
-  * Buckets that Sleet creates with `r2`, `gcs`, or `self-hosted` use the service's default location, instead of a region that the AWS SDK guesses from the bucket name or AWS settings
-  * `r2` signs requests with the `auto` region when `region` isn't set, instead of the region from `AWS_REGION` or the AWS config file, which R2 rejects with `BadRequest`
-  * Added a [Cloudflare R2 setup guide](doc/feed-type-cloudflare.md)
-  * `gcs` uses the Cloud Storage XML API with an HMAC key, and doesn't need `serviceURL`, `region`, or `path` [Issue](https://github.com/emgarten/Sleet/issues/173)
-  * Added a [Google Cloud Storage setup guide](doc/feed-type-gcs.md)
-  * Keep `mutableCacheControl` as `no-store` on Cloud Storage. Cloud Storage caches public files, and a cached copy of a feed file makes a push remove packages
-* Added `forcePathStyle` and `checksumMode` settings for S3 compatible storage
-* `region` can now be used with `serviceURL` to set the signing region
-* `path` is no longer required when using `serviceURL` [Issue](https://github.com/emgarten/Sleet/issues/253)
-* Credentials from the default AWS credential chain can now be used with `serviceURL`
-* Fixed `sleet init` failing when the S3 bucket doesn't exist
-* Sleet no longer makes an S3 bucket public when it detects that something else created the bucket while Sleet was creating it, or when the bucket already contains files. Sleet logs a warning and leaves the bucket's access settings unchanged
-  * If another AWS account owns the bucket name, Sleet fails with an error instead of trying to change the bucket's settings
-* The public bucket policy that Sleet adds when it creates an S3 bucket now also lets anyone list the bucket, so Amazon S3 returns 404 instead of 403 for packages that aren't on the feed. The 403 made restore fail and Visual Studio ask for credentials [Issue](https://github.com/emgarten/Sleet/issues/250)
-  * Existing buckets don't change. To fix one, see [fix 403 responses for missing packages](doc/feed-type-s3.md#fix-403-responses-for-missing-packages)
-  * Use buckets that Sleet creates only for public feeds. To keep a bucket private, create it yourself before the first push. See [keep the bucket private with CloudFront](doc/feed-type-s3.md#keep-the-bucket-private-with-cloudfront)
-* S3 feeds check that the bucket exists with `HeadBucket` instead of `GetBucketAcl`, which isn't supported by all S3 compatible services
-* Creating a bucket on S3 compatible storage skips the Amazon S3 public access block and object ownership settings if the service does not support them
-* S3 feeds retry creating or deleting a bucket when the service responds with `429 Too Many Requests`. Cloud Storage allows a project about one bucket create or delete every 2 seconds
-* Fixed the file path shown in verbose S3 log messages
-* Fixed two clients getting the Amazon S3 feed lock at the same time. Sleet creates `.feedlock` with a conditional write, so only one client gets it [Issue](https://github.com/emgarten/Sleet/issues/252)
-  * If the service rejects conditional writes, Sleet writes the lock without one and logs a message. With `provider` set to `gcs`, Sleet doesn't use conditional writes, because Cloud Storage ignores them
-  * Sleet writes `.feedlock` with `Cache-Control: no-store`, so services that cache public files, such as Cloud Storage, don't return an old lock
-  * Sleet 7.x clients don't use conditional writes, so a 7.x client and an 8.0 client that start at the same time can still both get the lock
-* Local and Amazon S3 feed locks now have a lock id, and a command only removes the lock it created. If the lock was removed or replaced while a command held it, Sleet warns and suggests running `sleet validate`
-* Added `sleet unlock` to show and remove a stuck feed lock on local and Amazon S3 feeds. See [feed locking](doc/locking.md#remove-a-stuck-lock)
-  * `--lock-id` only removes the lock if it has that id
-  * `--older-than <minutes>` only removes the lock if it's older, for example to clean up after canceled CI jobs
-  * Returns `0` when the feed doesn't exist yet, so CI jobs can run it before the first push
-  * While it waits for a lock, Sleet shows how long ago the lock was taken, and the `sleet unlock` command that removes it
-* Fixed Sleet showing the "Waiting to obtain feed lock" message on every attempt after it waited 5 minutes. It now shows the message every 5 minutes
-* Creating an Azure container on a storage account that doesn't allow anonymous access now fails with an error that explains how to fix it, instead of `PublicAccessNotPermitted` [Issue](https://github.com/emgarten/Sleet/issues/264)
-* Renamed `createconfig` to `create-config` so all commands use dashes
-  * `createconfig` still works but is no longer shown in help
-* `sleet create-config --azure` creates a template that signs in with Microsoft Entra ID, with a `path` instead of a placeholder `connectionString` [Issue](https://github.com/emgarten/Sleet/issues/266)
-* `sleet create-config` no longer writes the unused `username` and `useremail` properties, and Sleet no longer reads them [Issue](https://github.com/emgarten/Sleet/issues/261)
-* The feed that Sleet creates from `SLEET_FEED_` [environment variables](doc/environment-variables.md) is now named `environment_feed`. `--source` still accepts the old misspelled name `envirnoment_feed` [Issue](https://github.com/emgarten/Sleet/issues/263)
-* Updated error messages that linked to the AWS SDK for .NET v2 credentials docs [Issue](https://github.com/emgarten/Sleet/issues/262), or told you to run `sleet.exe init` [Issue](https://github.com/emgarten/Sleet/issues/265)
-* Renamed the `download` option `--output-path` to `--output`
-  * `--output-path` still works but is no longer shown in help
-* Fixed `sleet download` and `sleet recreate` writing packages outside of the output folder when the feed index has an invalid package id. Packages with an invalid id now fail to download
-* Fixed `sleet push` accepting a package with an invalid id, such as one with `/` or `..`, which could replace another package or a feed file. These packages now fail to push
-* Added `-o` as a short form of `create-config --output`
-* Added `-?` as an alias for `--help`
-* Fixed a relative `path` in a `.netconfig` file being resolved from the current folder instead of from the folder of the file that sets it [Issue](https://github.com/emgarten/Sleet/issues/258)
-* Fixed Sleet failing with `Can not add property` when a source property is set more than once in `.netconfig` files, such as in a parent folder and in the current folder. Sleet uses the value from the first file in the [lookup order](doc/client-settings.md#where-sleet-looks-for-netconfig), and the first value in that file [Issue](https://github.com/emgarten/Sleet/issues/254)
+* Fixed relative paths and duplicate source properties in `.netconfig` files [Issue](https://github.com/emgarten/Sleet/issues/258) [Issue](https://github.com/emgarten/Sleet/issues/254)
 
 ## 7.2.0
 * Added `--verbosity <level>` (`-V`) option to control console output
