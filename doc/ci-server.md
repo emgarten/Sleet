@@ -267,4 +267,4 @@ publish-packages:
     - sleet push ./artifacts/packages --skip-existing --config none
 ```
 
-For Entra ID outside Azure, store the [service principal variables](auth-azure.md#service-principal) as masked CI variables. If you use access keys, store them in masked CI variables and expose them as `SLEET_FEED_CONNECTIONSTRING` for Azure or `SLEET_FEED_ACCESSKEYID` and `SLEET_FEED_SECRETACCESSKEY` for S3.
+For Entra ID outside Azure, store the [service principal variables](auth-azure.md#service-principal) as masked CI variables. If you use access keys or an Azure [shared access signature](auth-azure.md#shared-access-signatures), store them in masked CI variables and expose them as `SLEET_FEED_CONNECTIONSTRING` for Azure or `SLEET_FEED_ACCESSKEYID` and `SLEET_FEED_SECRETACCESSKEY` for S3.

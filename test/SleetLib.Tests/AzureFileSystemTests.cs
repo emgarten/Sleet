@@ -35,6 +35,27 @@ namespace SleetLib.Tests
         }
 
         [Theory]
+        [InlineData("https://account.blob.core.windows.net/feed?sv=2026-10-06&sr=c&sp=rwdl&sig=secret")]
+        [InlineData("https://account.blob.core.windows.net/feed/?sv=2026-10-06&sr=c&sp=rwdl&sig=secret")]
+        public void AzureFileSystem_Constructor_RejectsSasInRoot(string root)
+        {
+            using (var cache = new LocalCache())
+            {
+                var service = new Mock<BlobServiceClient>(MockBehavior.Loose);
+                AzureUnitTestUtility.CreateContainer(service);
+
+                var ex = Assert.Throws<ArgumentException>(() => new AzureFileSystem(
+                    cache,
+                    new Uri(root),
+                    service.Object,
+                    AzureUnitTestUtility.ContainerName));
+
+                ex.Message.Should().StartWith("Invalid feed path. The root URI can't contain a query");
+                ex.Message.Should().NotContain("secret");
+            }
+        }
+
+        [Theory]
         [InlineData("https://account.blob.core.windows.net/feed/sub", null, "sub/")]
         [InlineData("https://account.blob.core.windows.net/feed/", "configured", "configured/")]
         [InlineData("https://account.blob.core.windows.net/feed/sub/", "ignored", "sub/")]
@@ -49,6 +70,32 @@ namespace SleetLib.Tests
                     feedSubPath: feedSubPath);
 
                 fileSystem.FeedSubPath.Should().Be(expected);
+            }
+        }
+
+        [Fact]
+        public async Task AzureFileSystem_WithSasInContainerUri_KeepsSasOutOfPathsAndLogs()
+        {
+            using (var cache = new LocalCache())
+            {
+                var service = new Mock<BlobServiceClient>(MockBehavior.Loose);
+                var container = AzureUnitTestUtility.CreateContainer(service);
+                container.SetupGet(c => c.Uri).Returns(new Uri("https://account.blob.core.windows.net/feed?sv=2026-10-06&sr=c&sp=rwdl&sig=secret"));
+                container.Setup(c => c.ExistsAsync(It.IsAny<System.Threading.CancellationToken>()))
+                    .ReturnsAsync(Response.FromValue(true, AzureUnitTestUtility.Response));
+                var log = new TestLogger();
+
+                var fileSystem = new AzureFileSystem(
+                    cache,
+                    new Uri("https://account.blob.core.windows.net/feed/sub/"),
+                    new Uri("https://account.blob.core.windows.net/feed/sub/"),
+                    service.Object,
+                    AzureUnitTestUtility.ContainerName);
+
+                fileSystem.FeedSubPath.Should().Be("sub/");
+                (await fileSystem.Validate(log, TestContext.Current.CancellationToken)).Should().BeTrue();
+                log.GetMessages().Should().Contain("Found https://account.blob.core.windows.net/feed");
+                log.GetMessages().Should().NotContain("secret");
             }
         }
 
@@ -199,6 +246,56 @@ namespace SleetLib.Tests
         }
 
         [Theory]
+        [InlineData("BlobNotFound", true)]
+        [InlineData("ContainerNotFound", false)]
+        [InlineData(null, true)]
+        public async Task AzureFileSystem_HasBucket_WhenContainerPropertiesAreForbidden_ChecksTheFeedIndex(string blobErrorCode, bool expected)
+        {
+            using (var cache = new LocalCache())
+            {
+                var fileSystem = AzureUnitTestUtility.CreateFileSystem(
+                    cache,
+                    root: "https://account.blob.core.windows.net/feed/sub/",
+                    baseUri: "https://account.blob.core.windows.net/feed/sub/");
+                fileSystem.Container.Setup(c => c.ExistsAsync(It.IsAny<System.Threading.CancellationToken>()))
+                    .ThrowsAsync(new RequestFailedException(403, "This request is not authorized to perform this operation using this permission.", "AuthorizationPermissionMismatch", null));
+                var blob = AzureUnitTestUtility.CreateBlob(fileSystem.Container, "sub/index.json");
+
+                if (blobErrorCode == null)
+                {
+                    blob.Setup(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), It.IsAny<System.Threading.CancellationToken>()))
+                        .ReturnsAsync(Response.FromValue(BlobsModelFactory.BlobProperties(), AzureUnitTestUtility.Response));
+                }
+                else
+                {
+                    blob.Setup(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), It.IsAny<System.Threading.CancellationToken>()))
+                        .ThrowsAsync(new RequestFailedException(404, "The specified resource does not exist.", blobErrorCode, null));
+                }
+
+                (await fileSystem.HasBucket(NullLogger.Instance, TestContext.Current.CancellationToken)).Should().Be(expected);
+            }
+        }
+
+        [Fact]
+        public async Task AzureFileSystem_HasBucket_WhenBlobsAreAlsoForbidden_ThrowsTheContainerError()
+        {
+            using (var cache = new LocalCache())
+            {
+                var fileSystem = AzureUnitTestUtility.CreateFileSystem(cache);
+                var error = new RequestFailedException(403, "Server failed to authenticate the request.", "AuthorizationFailure", null);
+                fileSystem.Container.Setup(c => c.ExistsAsync(It.IsAny<System.Threading.CancellationToken>()))
+                    .ThrowsAsync(error);
+                var blob = AzureUnitTestUtility.CreateBlob(fileSystem.Container, "index.json");
+                blob.Setup(b => b.GetPropertiesAsync(It.IsAny<BlobRequestConditions>(), It.IsAny<System.Threading.CancellationToken>()))
+                    .ThrowsAsync(new RequestFailedException(403, "Server failed to authenticate the request.", "AuthorizationFailure", null));
+
+                var ex = await Assert.ThrowsAsync<RequestFailedException>(() => fileSystem.HasBucket(NullLogger.Instance, TestContext.Current.CancellationToken));
+
+                ex.Should().BeSameAs(error);
+            }
+        }
+
+        [Theory]
         [InlineData("https://account.blob.core.windows.net/feed")]
         [InlineData("https://account.blob.core.windows.net/feed?sv=2026-10-06&ss=b&srt=sco&sp=rwdlac&sig=secret")]
         public async Task AzureFileSystem_CreateBucket_WhenAnonymousAccessIsNotPermitted_ExplainsHowToFix(string containerUri)
@@ -219,6 +316,29 @@ namespace SleetLib.Tests
 
                 ex.Message.Should().StartWith("Unable to create container https://account.blob.core.windows.net/feed, the storage account doesn't allow anonymous access (PublicAccessNotPermitted).");
                 ex.Message.Should().Contain("Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private.");
+                ex.Message.Should().NotContain("secret");
+                ex.InnerException.Should().BeSameAs(error);
+            }
+        }
+
+        [Fact]
+        public async Task AzureFileSystem_CreateBucket_WhenCredentialsCantCreateContainers_ExplainsHowToFix()
+        {
+            using (var cache = new LocalCache())
+            {
+                var fileSystem = AzureUnitTestUtility.CreateFileSystem(cache);
+                fileSystem.Container.SetupGet(c => c.Uri).Returns(new Uri("https://account.blob.core.windows.net/feed?sv=2026-10-06&sr=c&sp=rwdl&sig=secret"));
+                var error = new RequestFailedException(403, "This request is not authorized to perform this operation using this permission.", "AuthorizationPermissionMismatch", null);
+                fileSystem.Container.Setup(c => c.CreateIfNotExistsAsync(
+                        PublicAccessType.BlobContainer,
+                        null,
+                        null,
+                        It.IsAny<System.Threading.CancellationToken>()))
+                    .ThrowsAsync(error);
+
+                var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => fileSystem.CreateBucket(NullLogger.Instance, TestContext.Current.CancellationToken));
+
+                ex.Message.Should().StartWith("Unable to create container https://account.blob.core.windows.net/feed, the credentials don't have permission to create containers (AuthorizationPermissionMismatch).");
                 ex.Message.Should().NotContain("secret");
                 ex.InnerException.Should().BeSameAs(error);
             }

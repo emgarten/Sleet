@@ -4,6 +4,7 @@ using Amazon.S3;
 using Amazon.SecurityToken.Model;
 using Amazon.SecurityToken;
 using Amazon;
+using Azure;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using Newtonsoft.Json.Linq;
@@ -94,6 +95,15 @@ namespace Sleet
                         if (string.IsNullOrEmpty(container))
                         {
                             throw new ArgumentException("Missing container for azure account.");
+                        }
+
+                        // Sleet writes path into the feed files, and a query would also break the blob names.
+                        // The message must not include the path, a SAS in it would be printed.
+                        if (!string.IsNullOrEmpty(pathUri?.Query))
+                        {
+                            throw new ArgumentException(
+                                "Invalid path for azure account. The path can't contain a query, such as a shared access signature (SAS). " +
+                                "Set path to the container URL, and put the SAS in connectionString: BlobEndpoint=https://<account>.blob.core.windows.net/;SharedAccessSignature=<sas>");
                         }
 
                         var blobServiceClient = await GetBlobServiceClient(log, connectionString, pathUri, container);
@@ -379,11 +389,21 @@ namespace Sleet
                 throw new ArgumentException("Missing container for azure account.");
             }
 
-            await log.LogAsync(LogLevel.Verbose,
-                "connectionString (with access key) is not recommended for azure account. More information here: https://learn.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage?tabs=azure-portal#protect-your-access-keys" + Environment.NewLine +
-                "Use path instead.");
+            var client = new BlobServiceClient(connectionString);
+            var sas = client.Uri.Query.TrimStart('?');
 
-            return new BlobServiceClient(connectionString);
+            if (string.IsNullOrEmpty(sas))
+            {
+                await log.LogAsync(LogLevel.Verbose,
+                    "connectionString (with access key) is not recommended for azure account. More information here: https://learn.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage?tabs=azure-portal#protect-your-access-keys" + Environment.NewLine +
+                    "Use path instead.");
+
+                return client;
+            }
+
+            // With a SharedAccessSignature connection string the client URIs include the SAS, which would end up in
+            // feed paths, file type checks, and logs. Pass the SAS as a credential to keep the URIs clean.
+            return new BlobServiceClient(new Uri(client.Uri.GetLeftPart(UriPartial.Path)), new AzureSasCredential(sas));
         }
     }
 }
