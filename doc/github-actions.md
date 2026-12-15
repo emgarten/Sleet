@@ -72,7 +72,7 @@ gh api --method POST repos/OWNER/REPO/environments/sleet-feed/deployment-branch-
 You add the secrets after you set up Azure or AWS.
 
 > [!NOTE]
-> GitHub Free supports environments only in public repositories. Private repositories need GitHub Pro, Team, or Enterprise. Otherwise, see [private repositories on GitHub Free](#private-repositories-on-github-free).
+> GitHub Free supports environments only in public repositories. Private repositories need GitHub Pro, Team, or Enterprise.
 
 ### Find the OIDC subject
 
@@ -426,21 +426,6 @@ For an S3 feed, change the environment `url` to `https://my-bucket-feed.s3.us-we
 `configure-aws-credentials` assumes the role, and exports temporary credentials as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN`, which Sleet uses. By default, they last one hour.
 
 The S3 feed lock is a file. If a job is canceled while it holds the lock, the file stays, and later pushes wait for it. `unlock --older-than 120` removes the lock only if it's more than 2 hours old. That's longer than the job timeout, so it can't remove the lock of a publish from this workflow that's still running. See [Amazon S3 locks](locking.md#amazon-s3-locks). Azure locks expire on their own, so the Azure workflow doesn't need this.
-
-## Private repositories on GitHub Free
-
-GitHub Free doesn't support environments in private repositories. To publish without one:
-
-1. Remove `environment` from the publish job.
-1. Save the secrets in the repository instead. Run the `gh secret set` commands without `--env sleet-feed`.
-1. In the federated credential or the trust policy, use the `sub_claim_prefix` from [find the OIDC subject](#find-the-oidc-subject), followed by `:ref:refs/heads/main`. For example:
-
-```text
-repo:OWNER/REPO:ref:refs/heads/main
-```
-
-> [!WARNING]
-> This subject matches every job on `main` that has `id-token: write`, in any workflow, including manual and scheduled runs. Give `id-token: write` only to the publish job, protect `main`, and review changes to workflows.
 
 ## Troubleshooting
 
