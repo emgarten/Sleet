@@ -69,3 +69,61 @@ jobs:
         path: artifacts/TestResults
         if-no-files-found: ignore
         retention-days: 7
+    - name: Upload packages
+      # For publish-ci. Only the Windows build packs SleetExe.
+      if: matrix.name == 'win' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/upload-artifact@v7
+      with:
+        name: nupkgs
+        path: artifacts/nupkgs/*.nupkg
+        if-no-files-found: error
+        retention-days: 7
+
+  # Push the packages from main to the CI feed after the builds pass on every OS
+  publish-ci:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ci-feed
+      url: https://nuget.blob.core.windows.net/sleet/index.html
+    permissions:
+      id-token: write   # request the GitHub OIDC token for azure/login
+
+    steps:
+    - name: Download packages
+      uses: actions/download-artifact@v8
+      with:
+        name: nupkgs
+        path: nupkgs
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: Install Sleet from the build
+      # The only package source is the downloaded packages, so this installs the Sleet that was just built
+      run: |
+        cat > nuget.config << 'EOF'
+        <?xml version="1.0" encoding="utf-8"?>
+        <configuration>
+          <packageSources>
+            <clear />
+            <add key="build" value="nupkgs" />
+          </packageSources>
+        </configuration>
+        EOF
+        dotnet tool install sleet --tool-path tools --configfile nuget.config
+    - name: Azure login (OIDC)
+      # Sign in right before the push, the GitHub token that az signs in with expires after a few minutes
+      uses: azure/login@v3
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        allow-no-subscriptions: true
+    - name: Push to the CI feed
+      run: tools/sleet push nupkgs --skip-existing --config none
+      env:
+        SLEET_FEED_TYPE: azure
+        SLEET_FEED_CONTAINER: sleet
+        SLEET_FEED_PATH: https://nuget.blob.core.windows.net/sleet/
