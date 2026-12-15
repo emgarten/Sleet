@@ -1,6 +1,6 @@
 # Publish with GitHub Actions
 
-This guide sets up a GitHub Actions workflow that pushes your packages to a Sleet feed for every commit to `main`. The workflow signs in to Azure or AWS with OpenID Connect (OIDC), so GitHub doesn't store any storage keys or passwords.
+This guide sets up a GitHub Actions workflow that builds `main` and pushes the packages to a Sleet feed. The workflow signs in to Azure or AWS with OpenID Connect (OIDC), so GitHub doesn't store any storage keys or passwords.
 
 For shorter examples and other CI systems, see [Publish from CI](ci-server.md).
 
@@ -33,7 +33,7 @@ The setup in this guide follows these practices:
 
 Also consider these:
 
-- Protect `main` with a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) that requires pull requests, because every commit to `main` is published.
+- Protect `main` with a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) that requires pull requests, because anything that reaches `main` is published.
 - Pin actions to a full commit SHA. See [using third-party actions](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions).
 - Turn on [retention](retention.md), so the feed doesn't keep every build.
 
@@ -92,7 +92,7 @@ gh api repos/OWNER/REPO/actions/oidc/customization/sub
 {"use_default":true,"use_immutable_subject":false,"sub_claim_prefix":"repo:octo-org/octo-repo"}
 ```
 
-If `use_default` is `true`, the subject is `sub_claim_prefix` followed by `:environment:sleet-feed`. Copy it exactly, because the match is case-sensitive. If `use_default` is `false`, the repository uses a custom subject template. See [customizing the subject claims](https://docs.github.com/en/actions/reference/security/oidc#customizing-the-subject-claims-for-an-organization-or-repository).
+If `use_default` is `true`, the subject is `sub_claim_prefix` followed by `:environment:sleet-feed`. Copy it exactly, because the match is case-sensitive. If `use_default` is `false`, the repository uses a custom subject template, and `include_claim_keys` lists the claims that make up the subject. Make sure that it includes `context` or `environment`, so that the subject names the environment. Otherwise, jobs that don't use the environment can get the same subject, and Azure or AWS would trust them too. See [customizing the subject claims](https://docs.github.com/en/actions/reference/security/oidc#customizing-the-subject-claims-for-an-organization-or-repository).
 
 Repositories that are created, renamed, or transferred after July 15, 2026, and repositories that opt in, use [immutable subject claims](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims). These include the owner and repository IDs, such as `repo:octo-org@123456/octo-repo@456789:environment:sleet-feed`.
 
@@ -300,7 +300,7 @@ gh secret set AWS_ROLE_TO_ASSUME --env sleet-feed --repo OWNER/REPO \
 
 ## Create the workflow
 
-This workflow builds and tests every push and pull request, and publishes the builds of `main` to an Azure feed. Save it as `.github/workflows/build.yml`:
+This workflow builds and tests pushes to `main` and pull requests, and publishes the builds of `main` to an Azure feed. Save it as `.github/workflows/build.yml`:
 
 ```yaml
 name: build
