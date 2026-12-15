@@ -44,7 +44,7 @@ Yes. NuGet clients don't use the lock, and Sleet uploads package files before th
 
 ## How do I publish from CI?
 
-See [publish from CI](ci-server.md) for GitHub Actions, Azure Pipelines, and GitLab CI examples. You can define the feed with [environment variables](environment-variables.md) instead of a settings file.
+See [publish from CI](ci-server.md) for GitHub Actions, Azure Pipelines, and GitLab CI examples, and [publish with GitHub Actions](github-actions.md) for a full setup. You can define the feed with [environment variables](environment-variables.md) instead of a settings file.
 
 ## Can I host several feeds in one container or bucket?
 

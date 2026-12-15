@@ -95,7 +95,7 @@ For a user-assigned managed identity, set `AZURE_CLIENT_ID` to the identity's cl
 
 ## CI systems
 
-- GitHub Actions: sign in with `azure/login` and OpenID Connect, then run Sleet in a later step. See [GitHub Actions to Azure with OIDC](ci-server.md#github-actions-to-azure-with-oidc).
+- GitHub Actions: sign in with `azure/login` and OpenID Connect, then run Sleet in a later step. See [GitHub Actions to Azure with OIDC](ci-server.md#github-actions-to-azure-with-oidc), and [set up Azure](github-actions.md#set-up-azure) to create a managed identity that trusts GitHub.
 - Azure Pipelines: run Sleet inside an `AzureCLI@2` task with an Azure Resource Manager service connection. See [Azure Pipelines](ci-server.md#azure-pipelines-to-azure-with-a-service-connection).
 
 ## Connection strings

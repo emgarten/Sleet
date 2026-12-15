@@ -1,6 +1,6 @@
 # Publish from CI
 
-Use CI to pack packages into a folder, then push that folder with Sleet. This page shows secure patterns for Azure, Amazon S3, and generic CI systems.
+Use CI to pack packages into a folder, then push that folder with Sleet. This page shows secure patterns for Azure, Amazon S3, and generic CI systems. For a step-by-step setup that publishes builds of `main`, including the Azure and AWS credentials, see [Publish with GitHub Actions](github-actions.md).
 
 ## Principles
 
@@ -66,7 +66,7 @@ sleet push ./artifacts/packages --skip-existing
 
 This is the preferred Azure pattern. `azure/login@v3` signs in with GitHub OIDC. Sleet uses `DefaultAzureCredential` because the feed has `path` and no connection string.
 
-The Azure identity needs Storage Blob Data Contributor on the storage account or container. See [Azure authentication](auth-azure.md).
+The Azure identity needs Storage Blob Data Contributor on the storage account or container. See [Azure authentication](auth-azure.md). To create the identity and trust GitHub, see [set up Azure](github-actions.md#set-up-azure). The identity trusts only jobs that use the `sleet-feed` [environment](github-actions.md#create-the-github-environment), which also holds the secrets.
 
 ```yaml
 name: publish-packages
@@ -86,6 +86,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: sleet-feed
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,7 +100,7 @@ jobs:
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          allow-no-subscriptions: true
 
       - name: Pack
         run: dotnet pack --configuration Release --output ./artifacts/packages
@@ -159,7 +160,7 @@ jobs:
 
 ## GitHub Actions to Amazon S3 with OIDC
 
-Use `aws-actions/configure-aws-credentials@v6` to assume an AWS role. The action exports temporary credentials as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` environment variables, which Sleet picks up. See [AWS authentication](auth-aws.md).
+Use `aws-actions/configure-aws-credentials@v6` to assume an AWS role. The action exports temporary credentials as `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` environment variables, which Sleet picks up. See [AWS authentication](auth-aws.md). To create the role and trust GitHub, see [set up Amazon S3](github-actions.md#set-up-amazon-s3). The role trusts only jobs that use the `sleet-feed` [environment](github-actions.md#create-the-github-environment), which also holds the secret.
 
 ```yaml
 name: publish-packages
@@ -179,6 +180,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: sleet-feed
     steps:
       - uses: actions/checkout@v7
         with:

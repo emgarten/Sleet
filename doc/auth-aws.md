@@ -92,6 +92,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: sleet-feed
     steps:
       - uses: actions/checkout@v7
         with:
@@ -104,7 +105,7 @@ jobs:
       - run: sleet push ./nupkgs
 ```
 
-See [Publish from CI](ci-server.md) for full workflow examples.
+See [Publish from CI](ci-server.md) for full workflow examples, and [set up Amazon S3](github-actions.md#set-up-amazon-s3) to create the role and its trust policy. That trust policy accepts only jobs that use the `sleet-feed` [environment](github-actions.md#create-the-github-environment).
 
 ## IAM policy for publishing
 
