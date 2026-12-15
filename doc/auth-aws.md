@@ -104,7 +104,7 @@ jobs:
       - run: sleet push ./nupkgs
 ```
 
-See [Publish from CI](ci-server.md) for full workflow examples.
+See [Publish from CI](ci-server.md) for full workflow examples, and [set up Amazon S3](github-actions.md#set-up-amazon-s3) to create the role and its trust policy.
 
 ## IAM policy for publishing
 

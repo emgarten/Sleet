@@ -102,6 +102,7 @@ nav:
           - AWS authentication: auth-aws.md
       - Automation:
           - Publish from CI: ci-server.md
+          - Publish with GitHub Actions: github-actions.md
           - Use SleetLib from .NET: sleetlib.md
       - Private feeds:
           - Private feed options: private-feeds.md

@@ -166,7 +166,7 @@ Get started:
 Guides:
 
 * [Azure authentication](doc/auth-azure.md) and [AWS authentication](doc/auth-aws.md)
-* [Publish from CI](doc/ci-server.md)
+* [Publish from CI](doc/ci-server.md) and [publish with GitHub Actions](doc/github-actions.md)
 * [Private feeds](doc/private-feeds.md), including a [private feed on AWS](doc/private-feed-s3.md) with S3, CloudFront, and Lambda@Edge
 * [S3-compatible storage](doc/s3-compatible.md), [web servers and static hosting](doc/static-hosting.md), [CDN and caching](doc/cdn-caching.md), and [multiple feeds](doc/multiple-feeds.md)
 * [Package retention](doc/retention.md) and [backup and migration](doc/backup-migration.md)

@@ -148,6 +148,7 @@ See [connection strings](auth-azure.md#connection-strings) for details, and [sha
 
 - [Azure authentication](auth-azure.md)
 - [Publish from CI](ci-server.md)
+- [Publish with GitHub Actions](github-actions.md)
 - [Private feeds](private-feeds.md)
 - [CDN and caching](cdn-caching.md)
 - [Multiple feeds](multiple-feeds.md)
