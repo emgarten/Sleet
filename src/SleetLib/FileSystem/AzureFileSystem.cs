@@ -25,7 +25,7 @@ namespace Sleet
             _immutableCacheControl = immutableCacheControl ?? "no-store";
             _mutableCacheControl = mutableCacheControl ?? "no-store";
 
-            var containerUri = UriUtility.EnsureTrailingSlash(_container.Uri);
+            var containerUri = UriUtility.EnsureTrailingSlash(new Uri(ContainerPath));
             var expectedPath = UriUtility.EnsureTrailingSlash(root);
 
             // Verify that the provided path is sane.
@@ -51,6 +51,9 @@ namespace Sleet
             }
         }
 
+        // The container URI without a query, so a shared access signature (SAS) is never logged.
+        private string ContainerPath => _container.Uri.GetLeftPart(UriPartial.Path);
+
         public override ISleetFile Get(Uri path)
         {
             return GetOrAddFile(path, caseSensitive: true,
@@ -66,15 +69,15 @@ namespace Sleet
 
         public override async Task<bool> Validate(ILogger log, CancellationToken token)
         {
-            log.LogInformation($"Verifying {_container.Uri.AbsoluteUri} exists.");
+            log.LogInformation($"Verifying {ContainerPath} exists.");
 
-            if (await _container.ExistsAsync(token))
+            if (await ContainerExistsAsync(token))
             {
-                log.LogInformation($"Found {_container.Uri.AbsoluteUri}");
+                log.LogInformation($"Found {ContainerPath}");
             }
             else
             {
-                log.LogError($"Unable to find {_container.Uri.AbsoluteUri}. Verify that the storage account and container exists. The container must be created manually before using this feed.");
+                log.LogError($"Unable to find {ContainerPath}. Verify that the storage account and container exists. The container must be created manually before using this feed.");
                 return false;
             }
 
@@ -127,7 +130,53 @@ namespace Sleet
 
         public override async Task<bool> HasBucket(ILogger log, CancellationToken token)
         {
-            return await _container.ExistsAsync(token);
+            return await ContainerExistsAsync(token);
+        }
+
+        private async Task<bool> ContainerExistsAsync(CancellationToken token)
+        {
+            try
+            {
+                return await _container.ExistsAsync(token);
+            }
+            catch (RequestFailedException ex) when (ex.Status == 403)
+            {
+                // A container or user delegation SAS can't read container properties, but it can read blobs.
+                var exists = await ContainerExistsFromBlobAsync(token);
+
+                if (exists is null)
+                {
+                    throw;
+                }
+
+                return exists.Value;
+            }
+        }
+
+        /// <summary>
+        /// Find if the container exists from the error for a missing blob. Returns null if the blob can't be read.
+        /// </summary>
+        private async Task<bool?> ContainerExistsFromBlobAsync(CancellationToken token)
+        {
+            var blob = _container.GetBlobClient(GetRelativePath(GetPath("index.json")));
+
+            try
+            {
+                await blob.GetPropertiesAsync(cancellationToken: token);
+                return true;
+            }
+            catch (RequestFailedException ex) when (ex.ErrorCode == "BlobNotFound")
+            {
+                return true;
+            }
+            catch (RequestFailedException ex) when (ex.ErrorCode == "ContainerNotFound")
+            {
+                return false;
+            }
+            catch (RequestFailedException)
+            {
+                return null;
+            }
         }
 
         public override async Task CreateBucket(ILogger log, CancellationToken token)
@@ -138,15 +187,21 @@ namespace Sleet
             }
             catch (RequestFailedException ex) when (ex.ErrorCode == "PublicAccessNotPermitted")
             {
-                // With a SAS connection string the container URI carries the signature in its query.
-                var containerUri = _container.Uri.GetLeftPart(UriPartial.Path);
-
                 throw new InvalidOperationException(
-                    $"Unable to create container {containerUri}, the storage account doesn't allow anonymous access ({ex.ErrorCode}). " +
+                    $"Unable to create container {ContainerPath}, the storage account doesn't allow anonymous access ({ex.ErrorCode}). " +
                     "Sleet creates containers with anonymous read access so that NuGet can read the feed. " +
                     "Set Allow Blob anonymous access to Enabled for the storage account, or create the container yourself to keep the feed private. " +
                     "Sleet doesn't change the access level of an existing container. " +
                     "See: https://github.com/emgarten/Sleet/blob/main/doc/feed-type-azure.md#allow-anonymous-read-access",
+                    ex);
+            }
+            catch (RequestFailedException ex) when (ex.Status == 403)
+            {
+                throw new InvalidOperationException(
+                    $"Unable to create container {ContainerPath}, the credentials don't have permission to create containers ({ex.ErrorCode}). " +
+                    "Create the container, or use credentials that can create containers. " +
+                    "A container shared access signature (SAS) can't create its container. " +
+                    "See: https://github.com/emgarten/Sleet/blob/main/doc/troubleshooting.md#unable-to-create-an-azure-container",
                     ex);
             }
         }

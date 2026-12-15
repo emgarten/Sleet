@@ -761,6 +761,53 @@ namespace SleetLib.Tests
             log.GetMessages().Should().Contain("connectionString (with access key) is not recommended for azure account.");
         }
 
+        [Theory]
+        [InlineData("BlobEndpoint=https://account.blob.core.windows.net/;SharedAccessSignature=sv=2026-10-06&sr=c&sp=rwdl&sig=secret", null, "https://account.blob.core.windows.net/feed/")]
+        [InlineData("BlobEndpoint=https://account.blob.core.windows.net/;SharedAccessSignature=?sv=2026-10-06&sr=c&sp=rwdl&sig=secret", "https://account.blob.core.windows.net/feed/sub/", "https://account.blob.core.windows.net/feed/sub/")]
+        [InlineData("DefaultEndpointsProtocol=https;AccountName=account;SharedAccessSignature=sv=2026-10-06&ss=b&srt=co&sp=rwdl&sig=secret;EndpointSuffix=core.windows.net", null, "https://account.blob.core.windows.net/feed/")]
+        public async Task CreateFileSystemAsync_WithAzureType_WithSasConnectionString_KeepsSasOutOfFeedUris(string connectionString, string path, string expectedRoot)
+        {
+            var log = new TestLogger();
+            var source = new JObject
+            {
+                ["type"] = "azure",
+                ["container"] = "feed",
+                ["connectionString"] = connectionString
+            };
+
+            if (path != null)
+            {
+                source["path"] = path;
+            }
+
+            var settings = CreateSettings("azure", source);
+            var cache = new LocalCache();
+
+            var result = await FileSystemFactory.CreateFileSystemAsync(settings, cache, "azure", log);
+
+            var fileSystem = Assert.IsType<AzureFileSystem>(result);
+            fileSystem.Root.AbsoluteUri.Should().Be(expectedRoot);
+            fileSystem.BaseURI.Should().Be(fileSystem.Root);
+            log.GetMessages().Should().NotContain("with access key");
+        }
+
+        [Fact]
+        public async Task CreateFileSystemAsync_WithAzureType_WithSasInPath_ThrowsWithoutTheSas()
+        {
+            var settings = CreateSettings("azure", new JObject
+            {
+                ["type"] = "azure",
+                ["container"] = "feed",
+                ["path"] = "https://account.blob.core.windows.net/feed/?sv=2026-10-06&sr=c&sp=rwdl&sig=secret"
+            });
+            var cache = new LocalCache();
+
+            var ex = await Assert.ThrowsAsync<ArgumentException>(() => FileSystemFactory.CreateFileSystemAsync(settings, cache, "azure", NullLogger.Instance));
+
+            ex.Message.Should().StartWith("Invalid path for azure account. The path can't contain a query, such as a shared access signature (SAS).");
+            ex.Message.Should().NotContain("secret");
+        }
+
         [Fact]
         public async Task CreateFileSystemAsync_WithS3Type_WithExplicitKeysAndRegion_CreatesAmazonS3FileSystem()
         {

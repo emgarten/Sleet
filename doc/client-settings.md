@@ -106,8 +106,8 @@ Set `baseURI` before the first push. Sleet writes it into every feed file, and c
 | Property | Description |
 | --- | --- |
 | `container` | Required. The blob container name. |
-| `path` | The container URL, for example `https://myaccount.blob.core.windows.net/feed/`. It must start with the container URL. Add a folder to the end to put the feed in a sub folder. When you set `path` without `connectionString`, Sleet signs in with Microsoft Entra ID. |
-| `connectionString` | A storage account connection string. Sleet uses it instead of Entra ID. Without `path`, Sleet uses the container URL from the connection string. |
+| `path` | The container URL, for example `https://myaccount.blob.core.windows.net/feed/`. It must start with the container URL, and it can't include a query such as a shared access signature (SAS). Add a folder to the end to put the feed in a sub folder. When you set `path` without `connectionString`, Sleet signs in with Microsoft Entra ID. |
+| `connectionString` | A storage account connection string, with an account key or a [shared access signature](auth-azure.md#shared-access-signatures). Sleet uses it instead of Entra ID. Without `path`, Sleet uses the container URL from the connection string. |
 | `feedSubPath` | A sub folder for the feed. A sub folder in `path` takes precedence. |
 | `immutableCacheControl` | See [cache-control properties](#cache-control-properties). |
 | `mutableCacheControl` | See [cache-control properties](#cache-control-properties). |

@@ -7,7 +7,7 @@ namespace Sleet
         public static Uri GetContainerPath(BlobServiceClient blobServiceClient, string container)
         {
             var blobContainerClient = blobServiceClient.GetBlobContainerClient(container);
-            return UriUtility.EnsureTrailingSlash(blobContainerClient.Uri);
+            return UriUtility.EnsureTrailingSlash(new Uri(blobContainerClient.Uri.GetLeftPart(UriPartial.Path)));
         }
     }
 }

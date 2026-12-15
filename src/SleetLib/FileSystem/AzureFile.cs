@@ -19,11 +19,14 @@ namespace Sleet
             _mutableCacheControl = mutableCacheControl;
         }
 
+        // The blob URI without a query, so a shared access signature (SAS) is never logged or used for file type checks.
+        private string BlobPath => _blob.Uri.GetLeftPart(UriPartial.Path);
+
         protected override async Task CopyFromSource(ILogger log, CancellationToken token)
         {
             if (await _blob.ExistsAsync(token))
             {
-                log.LogVerbose($"GET {_blob.Uri.AbsoluteUri}");
+                log.LogVerbose($"GET {BlobPath}");
 
                 DeleteInternal();
 
@@ -36,7 +39,7 @@ namespace Sleet
                 var blobProperties = await _blob.GetPropertiesAsync(cancellationToken: token);
                 if (blobProperties.Value.ContentEncoding != null && blobProperties.Value.ContentEncoding.Equals("gzip", StringComparison.OrdinalIgnoreCase))
                 {
-                    log.LogVerbose($"Decompressing {_blob.Uri.AbsoluteUri}");
+                    log.LogVerbose($"Decompressing {BlobPath}");
 
                     var gzipFile = LocalCacheFile.FullName + ".gz";
                     File.Move(LocalCacheFile.FullName, gzipFile);
@@ -57,7 +60,7 @@ namespace Sleet
         {
             if (File.Exists(LocalCacheFile.FullName))
             {
-                log.LogVerbose($"Pushing {_blob.Uri.AbsoluteUri}");
+                log.LogVerbose($"Pushing {BlobPath}");
 
                 using (var cache = LocalCacheFile.OpenRead())
                 {
@@ -68,23 +71,23 @@ namespace Sleet
                         CacheControl = "no-store"
                     };
 
-                    if (_blob.Uri.AbsoluteUri.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
+                    if (BlobPath.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
                     {
                         blobHeaders.ContentType = "application/zip";
                         blobHeaders.CacheControl = _immutableCacheControl;
                     }
-                    else if (_blob.Uri.AbsoluteUri.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)
-                        || _blob.Uri.AbsoluteUri.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase))
+                    else if (BlobPath.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)
+                        || BlobPath.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase))
                     {
                         blobHeaders.ContentType = "application/xml";
                         blobHeaders.CacheControl = _immutableCacheControl;
                     }
-                    else if (_blob.Uri.AbsoluteUri.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                    else if (BlobPath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
                     {
                         blobHeaders.ContentType = "image/svg+xml";
                         blobHeaders.CacheControl = _mutableCacheControl;
                     }
-                    else if (_blob.Uri.AbsoluteUri.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+                    else if (BlobPath.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
                     {
                         // text/html is required for browsers to render the gallery
                         // instead of prompting the user to download it.
@@ -98,7 +101,7 @@ namespace Sleet
                             disposeWriteStream = true;
                         }
                     }
-                    else if (_blob.Uri.AbsoluteUri.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                    else if (BlobPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
                             || await JsonUtility.IsJsonAsync(LocalCacheFile.FullName))
                     {
                         blobHeaders.ContentType = "application/json";
@@ -111,19 +114,19 @@ namespace Sleet
                             disposeWriteStream = true;
                         }
                     }
-                    else if (_blob.Uri.AbsoluteUri.EndsWith("/icon", StringComparison.Ordinal))
+                    else if (BlobPath.EndsWith("/icon", StringComparison.Ordinal))
                     {
                         blobHeaders.ContentType = "image/png";
                         blobHeaders.CacheControl = _immutableCacheControl;
                     }
-                    else if (_blob.Uri.AbsoluteUri.EndsWith("/readme", StringComparison.Ordinal))
+                    else if (BlobPath.EndsWith("/readme", StringComparison.Ordinal))
                     {
                         blobHeaders.ContentType = "text/markdown";
                         blobHeaders.CacheControl = _immutableCacheControl;
                     }
                     else
                     {
-                        log.LogWarning($"Unknown file type: {_blob.Uri.AbsoluteUri}");
+                        log.LogWarning($"Unknown file type: {BlobPath}");
                     }
 
                     try
@@ -141,12 +144,12 @@ namespace Sleet
             }
             else if (await _blob.ExistsAsync(token))
             {
-                log.LogVerbose($"Removing {_blob.Uri.AbsoluteUri}");
+                log.LogVerbose($"Removing {BlobPath}");
                 await _blob.DeleteAsync(cancellationToken: token);
             }
             else
             {
-                log.LogVerbose($"Skipping {_blob.Uri.AbsoluteUri}");
+                log.LogVerbose($"Skipping {BlobPath}");
             }
         }
 

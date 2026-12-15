@@ -60,7 +60,7 @@ sleet.json:
 | Property | Use |
 | --- | --- |
 | `container` | The container that stores the feed. |
-| `path` | The container URL. Sleet uses it to find the storage account and to sign in with Entra ID. It must start with the URL of the container. |
+| `path` | The container URL. Sleet uses it to find the storage account and to sign in with Entra ID. It must start with the URL of the container, and it can't include a shared access signature (SAS). |
 | `baseURI` | Optional URL written into the feed files, such as a CDN URL. See [CDN and caching](cdn-caching.md). |
 
 When `path` is set and `connectionString` isn't, Sleet signs in with Entra ID. If a `connectionString` property is present, Sleet uses it instead. Before Sleet 8.0 the template had an empty `connectionString`, which fails with `Invalid connectionString for azure account.` Delete it to sign in with Entra ID. For all properties, see [Azure properties](client-settings.md#azure-properties).
@@ -125,7 +125,7 @@ The blob endpoint doesn't serve a default page, so include `index.html` in the U
 
 ## Use a connection string
 
-Sleet also accepts a storage account connection string with an account key. This is simpler to set up, but the key gives full access to the whole storage account, so prefer Entra ID. Sleet logs a warning about it when you run with `--verbosity detailed`.
+Sleet also accepts a storage account connection string with an account key or a shared access signature (SAS). An account key is simpler to set up, but it gives full access to the whole storage account, so prefer Entra ID. With an account key, Sleet logs a warning when you run with `--verbosity detailed`.
 
 Keep the key out of the file with a [token](client-settings.md#tokens). This example reads the value from the `AZURE_STORAGE_CONNECTION_STRING` environment variable:
 
@@ -142,7 +142,7 @@ Keep the key out of the file with a [token](client-settings.md#tokens). This exa
 }
 ```
 
-See [connection strings](auth-azure.md#connection-strings) for details.
+See [connection strings](auth-azure.md#connection-strings) for details, and [shared access signatures](auth-azure.md#shared-access-signatures) to use a SAS.
 
 ## Next steps
 

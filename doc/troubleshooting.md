@@ -135,6 +135,12 @@ Unable to create container https://myaccount.blob.core.windows.net/feed, the sto
 
 `push` and `init` create the container when it doesn't exist. Storage accounts created since November 2023 don't allow anonymous access by default. To allow it, see [allow anonymous read access](feed-type-azure.md#allow-anonymous-read-access). To keep the feed private, see [keep the storage private](private-feeds.md#keep-the-storage-private).
 
+```text
+Unable to create container https://myaccount.blob.core.windows.net/feed, the credentials don't have permission to create containers (AuthorizationPermissionMismatch). Create the container, or use credentials that can create containers. A container shared access signature (SAS) can't create its container. See: https://github.com/emgarten/Sleet/blob/main/doc/troubleshooting.md#unable-to-create-an-azure-container
+```
+
+The container doesn't exist, and the credentials can't create it. A SAS for a container can't create that container. Create the container yourself, then run the command again. Sleet doesn't change the access level of an existing container, so choose it when you create the container. See [push packages](feed-type-azure.md#push-packages). Or use credentials that can create containers, such as an [account SAS](auth-azure.md#shared-access-signatures) or the Storage Blob Data Contributor role on the storage account.
+
 ### Feed sub path mismatch
 
 ```text

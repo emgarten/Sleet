@@ -10,6 +10,7 @@ using AwesomeAssertions;
 using Moq;
 using Newtonsoft.Json.Linq;
 using NuGet.Common;
+using NuGet.Test.Helpers;
 using Sleet;
 using Xunit;
 
@@ -72,6 +73,40 @@ namespace SleetLib.Tests
                 {
                     body.Should().Be(content);
                 }
+            }
+        }
+
+        public static IEnumerable<object[]> SasUploadCases => UploadCases.Select(e => e.Take(5).ToArray());
+
+        [Theory]
+        [MemberData(nameof(SasUploadCases))]
+        public async Task AzureFile_CopyToSource_WithSasInBlobUri_SetsHeadersAndDoesNotLogSas(
+            string blobName,
+            string content,
+            string contentType,
+            string cacheControl,
+            string contentEncoding)
+        {
+            using (var cache = new LocalCache())
+            {
+                var fileSystem = AzureUnitTestUtility.CreateFileSystem(cache);
+                var blob = AzureUnitTestUtility.CreateBlob(fileSystem.Container, blobName);
+                blob.SetupGet(b => b.Uri).Returns(new System.Uri(AzureUnitTestUtility.ContainerUri + blobName + "?sv=2026-10-06&sr=c&sp=rwdl&sig=secret"));
+                var capture = new AzureUploadCapture();
+                AzureUnitTestUtility.CaptureUpload(blob, capture);
+                var log = new TestLogger();
+
+                await fileSystem.Get(blobName).Write(
+                    new MemoryStream(Encoding.UTF8.GetBytes(content)),
+                    log,
+                    TestContext.Current.CancellationToken);
+                await fileSystem.Commit(log, TestContext.Current.CancellationToken);
+
+                capture.Headers.ContentType.Should().Be(contentType);
+                capture.Headers.CacheControl.Should().Be(cacheControl);
+                capture.Headers.ContentEncoding.Should().Be(contentEncoding);
+                log.GetMessages().Should().Contain($"Pushing {AzureUnitTestUtility.ContainerUri}{blobName}");
+                log.GetMessages().Should().NotContain("secret");
             }
         }
 

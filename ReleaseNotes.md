@@ -1,5 +1,8 @@
 # Release Notes
 
+## 8.1.0
+* Added support for Azure shared access signatures (SAS) in `connectionString`, including user delegation, service, and account SAS. Sleet keeps the SAS out of feed files and logs, and rejects a SAS in `path`. See [Azure authentication](doc/auth-azure.md#shared-access-signatures) [Issue](https://github.com/emgarten/Sleet/issues/344)
+
 ## 8.0.0
 * Added a [package gallery](doc/gallery.md) at the root of the feed with package search, version details, dependencies, and readmes
   * Run `sleet gallery update` to add it to an existing feed, or `sleet gallery remove` to remove it

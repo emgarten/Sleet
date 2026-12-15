@@ -9,7 +9,7 @@ Sleet looks at two source properties:
 | Settings | What Sleet uses |
 | --- | --- |
 | `path` set, no `connectionString` | Microsoft Entra ID, through `DefaultAzureCredential` from the Azure Identity library. Sleet takes the storage account URL from `path`. |
-| `connectionString` set | The connection string. `path` is optional, and is only checked against the container URL. |
+| `connectionString` set | The connection string, with an account key or a [shared access signature](#shared-access-signatures). `path` is optional, and is only checked against the container URL. |
 
 Use `path` without a connection string whenever you can. Tokens from Entra ID expire on their own, and access is controlled with Azure roles instead of a shared account key.
 
@@ -100,7 +100,7 @@ For a user-assigned managed identity, set `AZURE_CLIENT_ID` to the identity's cl
 
 ## Connection strings
 
-A connection string with an account key also works. The key gives full access to the whole storage account, and it doesn't expire, so use it only when Entra ID isn't an option.
+A connection string with an account key also works. The key gives full access to the whole storage account, and it doesn't expire, so use it only when Entra ID isn't an option. A [shared access signature](#shared-access-signatures) can limit access to the feed container instead.
 
 ```text
 DefaultEndpointsProtocol=https;AccountName=myaccount;AccountKey=<account-key>;EndpointSuffix=core.windows.net
@@ -111,9 +111,62 @@ Don't put the key in a file that is checked in. Use one of these instead:
 - A [token](client-settings.md#tokens) in `sleet.json`, such as `"connectionString": "$AZURE_STORAGE_CONNECTION_STRING$"`.
 - The `SLEET_FEED_CONNECTIONSTRING` [environment variable](environment-variables.md#feed-variables) with `--config none`.
 
-Sleet logs a warning about connection strings at the `detailed` verbosity level. You can ignore it if you chose this option on purpose.
+With an account key, Sleet logs a warning at the `detailed` verbosity level. You can ignore it if you chose this option on purpose.
 
-Sleet doesn't support shared access signatures (SAS), in `path` or in a connection string. Use Entra ID or an account key instead. With a SAS, Sleet fails or stores files with the wrong content type, and its errors can print the signature in logs.
+## Shared access signatures
+
+A shared access signature (SAS) is a token that gives limited access to storage until it expires. Put the SAS in a connection string with the storage account's blob endpoint:
+
+```text
+BlobEndpoint=https://myaccount.blob.core.windows.net/;SharedAccessSignature=<sas-token>
+```
+
+The SAS token is the query string of a SAS URL, without the `?`. Sleet keeps the SAS out of the feed files and its logs. Don't add the SAS to `path`, because Sleet writes `path` into the feed files. Sleet rejects a `path` with a query.
+
+These kinds of SAS work:
+
+| SAS | Resource | Signed with | Can create the container |
+| --- | --- | --- | --- |
+| User delegation SAS | The feed container (`sr=c`) | Entra ID | No |
+| Service SAS | The feed container (`sr=c`) | Account key | No |
+| Account SAS | The blob service (`ss=b`), with container and object resource types (`srt=co`) | Account key | Yes |
+
+Give the SAS read, write, delete, and list permissions (`sp=rwdl`). Sleet only lists blobs for `destroy` and `recreate`.
+
+A SAS for the container can't create it, so create the container before the first `push` or `init`. Choose its access level when you create it, since Sleet doesn't change the level of an existing container. See [push packages](feed-type-azure.md#push-packages).
+
+Prefer a user delegation SAS. It's valid for 7 days at most, and it works when the storage account doesn't allow Shared Key access. It can't grant more than the role of the identity that creates it, so that identity needs Storage Blob Data Contributor. Create one with the Azure CLI after `az login`:
+
+```bash
+az storage container generate-sas \
+  --account-name myaccount \
+  --name feed \
+  --permissions rwdl \
+  --expiry <expiry> \
+  --auth-mode login \
+  --as-user \
+  --https-only \
+  --output tsv
+```
+
+Set `<expiry>` to a UTC time in the format `YYYY-MM-DDTHH:MMZ`. The command prints the SAS token.
+
+Keep the SAS out of files that are checked in, the same as an account key. This `sleet.json` reads it from the `FEED_SAS` environment variable with a [token](client-settings.md#tokens):
+
+```json
+{
+  "sources": [
+    {
+      "name": "feed",
+      "type": "azure",
+      "container": "feed",
+      "connectionString": "BlobEndpoint=https://myaccount.blob.core.windows.net/;SharedAccessSignature=$FEED_SAS$"
+    }
+  ]
+}
+```
+
+The SAS only lets Sleet write the feed. It doesn't change how NuGet reads the feed, see [private feeds](private-feeds.md).
 
 ## Local testing with Azurite
 
@@ -136,11 +189,15 @@ Sleet doesn't support shared access signatures (SAS), in `path` or in a connecti
 
 | Error | Fix |
 | --- | --- |
-| `AuthorizationPermissionMismatch` or `This request is not authorized to perform this operation using this permission.` | The identity is missing Storage Blob Data Contributor, or the role assignment hasn't applied yet. |
+| `AuthorizationPermissionMismatch` or `This request is not authorized to perform this operation using this permission.` | The identity is missing Storage Blob Data Contributor, or the role assignment hasn't applied yet. With a SAS, the SAS is missing a [permission](#shared-access-signatures). |
+| `AuthenticationFailed` or `Server failed to authenticate the request.` | The account key or SAS is wrong, or the SAS expired or isn't valid yet. Create a new SAS. |
+| `KeyBasedAuthenticationNotPermitted` | The storage account doesn't allow Shared Key access, so account keys, service SAS, and account SAS don't work. Use Entra ID or a user delegation SAS. |
 | `DefaultAzureCredential failed to retrieve a token` | No credential in the chain could sign in. Run `az login`, or set the service principal variables. |
 | `Missing connectionString for azure account.` | Set `path`, or remove the empty `connectionString` property. |
 | `Invalid connectionString for azure account.` | The connection string is still the placeholder that `create-config` wrote before Sleet 8.0. Remove it and use `path`, or fill it in. |
 | `Invalid feed path. Azure container ... does not match the provided URI` | `path` must start with the container URL, for example `https://myaccount.blob.core.windows.net/feed/`. |
+| `Invalid path for azure account. The path can't contain a query` | Remove the SAS from `path`, and put it in the connection string. See [shared access signatures](#shared-access-signatures). |
+| `Unable to create container ... the credentials don't have permission to create containers` | Create the container, or use credentials that can create it. See [unable to create an Azure container](troubleshooting.md#unable-to-create-an-azure-container). |
 | `PublicAccessNotPermitted` | The storage account doesn't allow anonymous access, so Sleet can't create the container with anonymous read access. See [allow anonymous read access](feed-type-azure.md#allow-anonymous-read-access). To keep the feed private instead, create the container yourself. See [keep the storage private](private-feeds.md#keep-the-storage-private). |
 
 For other problems, see [troubleshooting](troubleshooting.md).
