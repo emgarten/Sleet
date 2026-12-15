@@ -35,6 +35,27 @@ namespace SleetLib.Tests
         }
 
         [Theory]
+        [InlineData("https://account.blob.core.windows.net/feed?sv=2026-10-06&sr=c&sp=rwdl&sig=secret")]
+        [InlineData("https://account.blob.core.windows.net/feed/?sv=2026-10-06&sr=c&sp=rwdl&sig=secret")]
+        public void AzureFileSystem_Constructor_RejectsSasInRoot(string root)
+        {
+            using (var cache = new LocalCache())
+            {
+                var service = new Mock<BlobServiceClient>(MockBehavior.Loose);
+                AzureUnitTestUtility.CreateContainer(service);
+
+                var ex = Assert.Throws<ArgumentException>(() => new AzureFileSystem(
+                    cache,
+                    new Uri(root),
+                    service.Object,
+                    AzureUnitTestUtility.ContainerName));
+
+                ex.Message.Should().StartWith("Invalid feed path. The root URI can't contain a query");
+                ex.Message.Should().NotContain("secret");
+            }
+        }
+
+        [Theory]
         [InlineData("https://account.blob.core.windows.net/feed/sub", null, "sub/")]
         [InlineData("https://account.blob.core.windows.net/feed/", "configured", "configured/")]
         [InlineData("https://account.blob.core.windows.net/feed/sub/", "ignored", "sub/")]

@@ -135,7 +135,11 @@ Give the SAS read, write, delete, and list permissions (`sp=rwdl`). Sleet only l
 
 A SAS for the container can't create it, so create the container before the first `push` or `init`. Choose its access level when you create it, since Sleet doesn't change the level of an existing container. See [push packages](feed-type-azure.md#push-packages).
 
-Prefer a user delegation SAS. It's valid for 7 days at most, and it works when the storage account doesn't allow Shared Key access. It can't grant more than the role of the identity that creates it, so that identity needs Storage Blob Data Contributor. Create one with the Azure CLI after `az login`:
+Prefer a user delegation SAS. It's valid for 7 days at most, and it works when the storage account doesn't allow Shared Key access. It can't grant more than the role of the identity that creates it, so that identity needs Storage Blob Data Contributor.
+
+The identity also needs permission to get the user delegation key that signs the SAS, and Azure only accepts that permission on the storage account or a broader scope, such as the resource group. Storage Blob Data Contributor on the storage account includes it. If you [limited the role to the container](#assign-a-data-role), also assign the **Storage Blob Delegator** role on the storage account.
+
+Create the SAS with the Azure CLI after `az login`:
 
 ```bash
 az storage container generate-sas \

@@ -21,6 +21,15 @@ namespace Sleet
         public AzureFileSystem(LocalCache cache, Uri root, Uri baseUri, BlobServiceClient blobServiceClient, string container, string? feedSubPath = null, string? immutableCacheControl = null, string? mutableCacheControl = null)
             : base(cache, root, baseUri, feedSubPath)
         {
+            // The message must not include root, a SAS in it would be printed.
+            if (!string.IsNullOrEmpty(root.Query))
+            {
+                throw new ArgumentException(
+                    "Invalid feed path. The root URI can't contain a query, such as a shared access signature (SAS). " +
+                    "Use the container URL without the query, and create the BlobServiceClient with the SAS instead.",
+                    nameof(root));
+            }
+
             _container = blobServiceClient.GetBlobContainerClient(container);
             _immutableCacheControl = immutableCacheControl ?? "no-store";
             _mutableCacheControl = mutableCacheControl ?? "no-store";
