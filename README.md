@@ -20,6 +20,7 @@ Sleet creates and updates NuGet v3 feeds as static files on Azure Blob Storage, 
     - [Run without installing](#run-without-installing)
     - [Sleet.exe for Windows](#sleetexe-for-windows)
     - [Using SleetLib as a library](#using-sleetlib-as-a-library)
+    - [CI builds](#ci-builds)
   - [Quick start](#quick-start)
   - [Commands](#commands)
   - [Documentation](#documentation)
@@ -96,6 +97,18 @@ The [SleetExe](https://www.nuget.org/packages/SleetExe) package contains a self-
 ### Using SleetLib as a library
 
 Install the [SleetLib](https://www.nuget.org/packages/SleetLib) NuGet package to access Sleet functionality programmatically from your own .NET applications. See [SleetLib](doc/sleetlib.md).
+
+### CI builds
+
+Builds of `main` that pass CI are pushed to a Sleet feed at `https://nuget.blob.core.windows.net/sleet/index.json`. Browse its packages in the [gallery](https://nuget.blob.core.windows.net/sleet/index.html).
+
+To install the latest build:
+
+```bash
+dotnet tool install -g sleet --add-source https://nuget.blob.core.windows.net/sleet/index.json
+```
+
+A build's version is the latest release plus the number of commits since it. For example, the fifth commit after 8.0.0 is 8.0.5. The feed keeps the 20 most recent builds of each package.
 
 ## Quick start
 
